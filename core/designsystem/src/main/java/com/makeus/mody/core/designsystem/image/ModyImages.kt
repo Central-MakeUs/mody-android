@@ -8,4 +8,10 @@ import com.makeus.mody.core.designsystem.R
  */
 object ModyImages {
     @DrawableRes val DefaultAvatar = R.drawable.img_default_avatar
+
+    /** 강제 업데이트 모달 일러스트(시안 개발 파일 85:3337). */
+    @DrawableRes val DialogUpdate = R.drawable.img_dialog_update
+
+    /** 공지 모달 일러스트(시안 개발 파일 85:3384). */
+    @DrawableRes val DialogNotice = R.drawable.img_dialog_notice
 }

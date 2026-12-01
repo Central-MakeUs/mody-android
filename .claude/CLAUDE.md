@@ -323,6 +323,10 @@ release 서명은 **Android Studio JBR 21** 로만 된다. Homebrew JDK 17 이�
 `play_store_url`(Android) / `app_store_url`(iOS) 로 키를 나눴다. iOS 가 읽는 키를
 rename 하면 iOS 가 깨지므로 **이름을 바꾸지 말고 추가**한다.
 
+스플래시 게이트 모달(시안 Modal1·3, `ModyIllustrationDialog`) 문구도 콘솔에서 바꾼다 — 앱 출시 불필요.
+공지 `notice_flag` = `{"title","contents","skipPossible"}`(iOS 공용, 켜 두면 **매 실행마다** 뜬다),
+업데이트 문구 `update_notice` = `{"title","contents"}`(안드로이드 전용, 비우면 앱 기본 문구).
+
 `guest_login_flag` + `review_login_password` 는 심사용 히든 로그인(로그인 화면 로고 20연타)을
 연다. **심사 기간에만** PRD 를 켜고 끝나면 되돌린다. 콘솔 값 확인·게시는 CLI 로도 된다.
 ```bash

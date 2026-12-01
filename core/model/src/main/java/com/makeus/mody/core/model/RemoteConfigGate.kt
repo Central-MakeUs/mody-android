@@ -15,6 +15,14 @@ data class SplashGate(
     val playStoreUrl: String?,
     /** 공지. null 이면 공지 없음. */
     val notice: RemoteNotice?,
+    /** 업데이트 모달 문구(update_notice). null 이면 앱 기본 문구. */
+    val updateNotice: UpdateNotice? = null,
+)
+
+/** 업데이트 모달 문구(update_notice JSON). 비어 있는 항목은 앱 기본 문구로 채운다. */
+data class UpdateNotice(
+    val title: String?,
+    val message: String?,
 )
 
 /** 원격 공지(notice_flag JSON). */

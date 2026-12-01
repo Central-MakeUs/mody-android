@@ -21,7 +21,8 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.compose.rememberNavController
 import androidx.compose.foundation.layout.Box
 import android.net.Uri
-import com.makeus.mody.core.designsystem.component.ModyDialog
+import com.makeus.mody.core.designsystem.component.ModyIllustrationDialog
+import com.makeus.mody.core.designsystem.image.ModyImages
 import com.makeus.mody.core.domain.analytics.AnalyticsLogger
 import com.makeus.mody.core.designsystem.theme.ModyTheme
 import com.makeus.mody.core.domain.invite.InviteCodeHolder
@@ -168,15 +169,19 @@ class MainActivity : ComponentActivity() {
                 }
 
                 // 스플래시 게이트 다이얼로그(iOS 와 동일 순서: 강제 업데이트 → 최소 버전 → 공지).
+                // 시안: 개발 파일 Modal3(업데이트, 85:3337) / Modal1(공지, 85:3384).
                 when (val g = gate) {
-                    is SplashGateState.UpdateRequired -> ModyDialog(
-                        title = "업데이트가 필요해요",
-                        message = "원활한 이용을 위해 최신 버전으로 업데이트해주세요.",
-                        confirmText = "업데이트하기",
+                    is SplashGateState.UpdateRequired -> ModyIllustrationDialog(
+                        illustration = ModyImages.DialogUpdate,
+                        // 문구는 Remote Config update_notice 로 바꿀 수 있다. 없으면 기본 문구.
+                        title = g.notice?.title ?: "업데이트가 필요해요",
+                        message = g.notice?.message ?: "원활한 이용을 위해\n최신 버전으로 업데이트가 꼭 필요해요!",
+                        confirmText = "업데이트 하기",
                         onConfirm = { openStore(g.storeUrl) },
                         onDismissRequest = {}, // 백키/스크림으로 우회 불가
                     )
-                    is SplashGateState.Notice -> ModyDialog(
+                    is SplashGateState.Notice -> ModyIllustrationDialog(
+                        illustration = ModyImages.DialogNotice,
                         title = g.notice.title,
                         message = g.notice.message,
                         confirmText = "확인",

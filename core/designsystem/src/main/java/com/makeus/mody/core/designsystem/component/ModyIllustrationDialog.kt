@@ -54,68 +54,120 @@ fun ModyIllustrationDialog(
 ) {
     // 기본 폭(플랫폼 마진)이 아니라 시안 폭 328 을 쓴다. 좁은 화면에선 좌우 16 을 남기고 줄어든다.
     Dialog(onDismissRequest = onDismissRequest, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(
-            modifier = modifier
-                .padding(horizontal = 16.dp)
-                .widthIn(max = 328.dp)
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
-                .background(ModyTheme.colors.white)
-                .padding(start = 16.dp, end = 16.dp, top = 48.dp, bottom = 28.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Image(
-                painter = painterResource(illustration),
-                contentDescription = null,
-                modifier = Modifier.size(90.dp),
-            )
-            Spacer(modifier = Modifier.height(28.dp))
+        IllustrationDialogContent(
+            illustration = illustration,
+            title = title,
+            confirmText = confirmText,
+            onConfirm = onConfirm,
+            modifier = modifier,
+            message = message,
+            confirmEnabled = confirmEnabled,
+        )
+    }
+}
+
+/** 모달 본문. Dialog 창은 프리뷰에 안 그려져서 본문만 따로 둔다. */
+@Composable
+private fun IllustrationDialogContent(
+    @DrawableRes illustration: Int,
+    title: String,
+    confirmText: String,
+    onConfirm: () -> Unit,
+    modifier: Modifier = Modifier,
+    message: String? = null,
+    confirmEnabled: Boolean = true,
+) {
+    Column(
+        modifier = modifier
+            .padding(horizontal = 16.dp)
+            .widthIn(max = 328.dp)
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(ModyTheme.colors.white)
+            .padding(start = 16.dp, end = 16.dp, top = 48.dp, bottom = 28.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Image(
+            painter = painterResource(illustration),
+            contentDescription = null,
+            modifier = Modifier.size(90.dp),
+        )
+        Spacer(modifier = Modifier.height(28.dp))
+        Text(
+            text = title,
+            style = ModyTheme.typography.b2,
+            color = ModyTheme.colors.gray10,
+            textAlign = TextAlign.Center,
+        )
+        if (message != null) {
+            Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = title,
-                style = ModyTheme.typography.b2,
-                color = ModyTheme.colors.gray10,
+                text = message,
+                style = ModyTheme.typography.c2,
+                color = ModyTheme.colors.gray06,
                 textAlign = TextAlign.Center,
             )
-            if (message != null) {
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = message,
-                    style = ModyTheme.typography.c2,
-                    color = ModyTheme.colors.gray06,
-                    textAlign = TextAlign.Center,
-                )
-            }
-            Spacer(modifier = Modifier.height(36.dp))
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(40.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(if (confirmEnabled) ModyTheme.colors.primary100 else ModyTheme.colors.gray02)
-                    .clickable(enabled = confirmEnabled, onClick = onConfirm),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = confirmText,
-                    style = ModyTheme.typography.b6,
-                    color = if (confirmEnabled) ModyTheme.colors.gray10 else ModyTheme.colors.gray05,
-                )
-            }
+        }
+        Spacer(modifier = Modifier.height(36.dp))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(40.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(if (confirmEnabled) ModyTheme.colors.primary100 else ModyTheme.colors.gray02)
+                .clickable(enabled = confirmEnabled, onClick = onConfirm),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = confirmText,
+                style = ModyTheme.typography.b6,
+                color = if (confirmEnabled) ModyTheme.colors.gray10 else ModyTheme.colors.gray05,
+            )
         }
     }
 }
 
-@Preview
+/** 시안 Modal3(85:3337) — 강제 업데이트. */
+@Preview(name = "Modal3 · 업데이트")
 @Composable
-private fun ModyIllustrationDialogPreview() {
+private fun UpdateDialogPreview() {
     ModyTheme {
-        ModyIllustrationDialog(
+        IllustrationDialogContent(
             illustration = ModyImages.DialogUpdate,
             title = "업데이트가 필요해요",
             message = "’채팅 기능’이 추가되었어요.\n원활한 이용을 위해 업데이트가 꼭 필요해요!",
             confirmText = "업데이트 하기",
             onConfirm = {},
-            onDismissRequest = {},
+        )
+    }
+}
+
+/** 시안 Modal1(85:3384) — 공지. */
+@Preview(name = "Modal1 · 공지")
+@Composable
+private fun NoticeDialogPreview() {
+    ModyTheme {
+        IllustrationDialogContent(
+            illustration = ModyImages.DialogNotice,
+            title = "채팅 신규 기능 출시",
+            message = "피드를 눌러보세요!\n친구들과 댓글로 대화할 수 있어요.",
+            confirmText = "확인",
+            onConfirm = {},
+        )
+    }
+}
+
+/** 시안 Modal2(85:3361) — 공지 대체 일러스트. */
+@Preview(name = "Modal2 · 공지(대체)")
+@Composable
+private fun NoticeAltDialogPreview() {
+    ModyTheme {
+        IllustrationDialogContent(
+            illustration = ModyImages.DialogNoticeAlt,
+            title = "채팅 신규 기능 출시",
+            message = "피드를 눌러보세요!\n친구들과 댓글로 대화할 수 있어요.",
+            confirmText = "확인",
+            onConfirm = {},
         )
     }
 }

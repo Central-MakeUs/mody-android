@@ -14,4 +14,7 @@ object ModyImages {
 
     /** 공지 모달 일러스트(시안 개발 파일 85:3384). */
     @DrawableRes val DialogNotice = R.drawable.img_dialog_notice
+
+    /** 공지 모달 대체 일러스트(시안 개발 파일 85:3361, 별 없는 돋보기). 용도 미정. */
+    @DrawableRes val DialogNoticeAlt = R.drawable.img_dialog_notice_alt
 }

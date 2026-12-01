@@ -173,8 +173,9 @@ class MainActivity : ComponentActivity() {
                 when (val g = gate) {
                     is SplashGateState.UpdateRequired -> ModyIllustrationDialog(
                         illustration = ModyImages.DialogUpdate,
-                        title = "업데이트가 필요해요",
-                        message = "원활한 이용을 위해\n최신 버전으로 업데이트가 꼭 필요해요!",
+                        // 문구는 Remote Config update_notice 로 바꿀 수 있다. 없으면 기본 문구.
+                        title = g.notice?.title ?: "업데이트가 필요해요",
+                        message = g.notice?.message ?: "원활한 이용을 위해\n최신 버전으로 업데이트가 꼭 필요해요!",
                         confirmText = "업데이트 하기",
                         onConfirm = { openStore(g.storeUrl) },
                         onDismissRequest = {}, // 백키/스크림으로 우회 불가

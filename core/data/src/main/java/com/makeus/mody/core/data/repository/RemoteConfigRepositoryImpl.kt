@@ -6,6 +6,7 @@ import com.google.firebase.remoteconfig.remoteConfigSettings
 import com.google.firebase.Firebase
 import com.makeus.mody.core.model.RemoteNotice
 import com.makeus.mody.core.model.SplashGate
+import com.makeus.mody.core.model.UpdateNotice
 import com.makeus.mody.core.domain.repository.RemoteConfigRepository
 import org.json.JSONObject
 import java.net.URI
@@ -32,6 +33,7 @@ class RemoteConfigRepositoryImpl @Inject constructor() : RemoteConfigRepository 
                 KEY_MIN_SUPPORTED_VERSION to "",
                 KEY_PLAY_STORE_URL to "",
                 KEY_NOTICE to "",
+                KEY_UPDATE_NOTICE to "",
                 // 빈 값 = 히든 로그인 비활성. 콘솔에 값이 있어야만 열린다.
                 KEY_REVIEW_LOGIN_PASSWORD to "",
                 KEY_PRIVACY_POLICY_URL to DEFAULT_PRIVACY_POLICY_URL,
@@ -89,7 +91,22 @@ class RemoteConfigRepositoryImpl @Inject constructor() : RemoteConfigRepository 
         minimumSupportedVersion = remoteConfig.getString(KEY_MIN_SUPPORTED_VERSION).ifBlank { null },
         playStoreUrl = remoteConfig.getString(KEY_PLAY_STORE_URL).ifBlank { null },
         notice = parseNotice(remoteConfig.getString(KEY_NOTICE)),
+        updateNotice = parseUpdateNotice(remoteConfig.getString(KEY_UPDATE_NOTICE)),
     )
+
+    /**
+     * update_notice JSON → [UpdateNotice]. 공지와 같은 키 이름({"title","contents"})을 쓴다.
+     * 비었거나 파싱 실패면 null(앱 기본 문구). 강제 업데이트는 문구가 틀려도 떠야 하므로 실패를 막지 않는다.
+     */
+    private fun parseUpdateNotice(raw: String): UpdateNotice? {
+        if (raw.isBlank()) return null
+        return runCatching {
+            val json = JSONObject(raw)
+            val title = json.optString("title").ifBlank { null }
+            val message = (json.optString("contents").ifBlank { json.optString("message") }).ifBlank { null }
+            if (title == null && message == null) null else UpdateNotice(title = title, message = message)
+        }.getOrNull()
+    }
 
     /**
      * notice_flag JSON → [RemoteNotice]. 비었거나 파싱 실패면 공지 없음(null).
@@ -128,6 +145,9 @@ class RemoteConfigRepositoryImpl @Inject constructor() : RemoteConfigRepository 
          */
         const val KEY_PLAY_STORE_URL = "play_store_url"
         const val KEY_NOTICE = "notice_flag"
+
+        /** 업데이트 모달 문구. 안드로이드가 추가한 키(iOS 미사용) — 기존 키는 rename 하지 않는다. */
+        const val KEY_UPDATE_NOTICE = "update_notice"
 
         /** 약관 상세 웹 URL. 콘솔 미설정 시 아래 기본값(GitHub Pages) 사용. */
         const val KEY_PRIVACY_POLICY_URL = "privacy_policy_url"

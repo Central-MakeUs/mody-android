@@ -6,6 +6,7 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.makeus.mody.core.model.RemoteNotice
+import com.makeus.mody.core.model.UpdateNotice
 import com.makeus.mody.core.model.StartDestination
 import com.makeus.mody.core.domain.repository.RemoteConfigRepository
 import com.makeus.mody.core.domain.repository.SessionRepository
@@ -46,7 +47,7 @@ sealed interface SplashGateState {
     data object Checking : SplashGateState
 
     /** 강제 업데이트 또는 최소 버전 미달 — 스토어 이동 외 진행 불가. */
-    data class UpdateRequired(val storeUrl: String?) : SplashGateState
+    data class UpdateRequired(val storeUrl: String?, val notice: UpdateNotice? = null) : SplashGateState
 
     /** 공지 노출. skipPossible=false 면 확인 비활성(진행 차단). */
     data class Notice(val notice: RemoteNotice) : SplashGateState
@@ -141,9 +142,9 @@ class MainViewModel @Inject constructor(
         val gate = remoteConfigRepository.splashGate()
         val notice = gate.notice
         _splashGate.value = when {
-            gate.forceUpdate -> SplashGateState.UpdateRequired(gate.playStoreUrl)
+            gate.forceUpdate -> SplashGateState.UpdateRequired(gate.playStoreUrl, gate.updateNotice)
             isBelowMinimum(currentVersionName(), gate.minimumSupportedVersion) ->
-                SplashGateState.UpdateRequired(gate.playStoreUrl)
+                SplashGateState.UpdateRequired(gate.playStoreUrl, gate.updateNotice)
             notice != null -> SplashGateState.Notice(notice)
             else -> SplashGateState.Passed
         }

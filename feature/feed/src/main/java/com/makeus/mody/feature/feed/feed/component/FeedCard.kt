@@ -35,6 +35,7 @@ import com.makeus.mody.core.designsystem.component.ModyPopupMenu
 import com.makeus.mody.core.designsystem.component.ModyPopupMenuItem
 import com.makeus.mody.core.designsystem.icon.ModyIcons
 import com.makeus.mody.core.designsystem.theme.ModyTheme
+import com.makeus.mody.core.domain.feature.CommentFeature
 import com.makeus.mody.feature.feed.feed.contract.FeedCardUi
 
 // TODO(designsystem): 불꽃 주황 토큰 확정 시 교체
@@ -250,6 +251,19 @@ private fun FeedCardImage(
                     .padding(top = 12.dp, end = 12.dp)
                     .size(24.dp),
             )
+            // 댓글이 있다는 표시. 따로 누르는 버튼이 아니라 카드 탭(상세 = 댓글 화면)과 같다.
+            // 시안 개발 파일 97:3540: 카드 오른쪽 아래, 24 틀 기준 오른쪽·아래 14.
+            if (CommentFeature.ENABLED) {
+                Icon(
+                    painter = painterResource(ModyIcons.FeedComment),
+                    contentDescription = null,
+                    tint = ModyTheme.colors.white,
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(end = 14.dp, bottom = 14.dp)
+                        .size(24.dp),
+                )
+            }
         }
     }
 }

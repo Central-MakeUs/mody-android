@@ -24,6 +24,9 @@ object ModyIcons {
     @DrawableRes val Clear = R.drawable.ic_clear
     @DrawableRes val Clock = R.drawable.ic_clock
     @DrawableRes val Comment = R.drawable.ic_comment
+
+    /** 피드 카드 사진 위 댓글 표시(흰 선, 시안 개발 파일 97:3540). [Comment] 와 모양이 다르다. */
+    @DrawableRes val FeedComment = R.drawable.ic_feed_comment
     @DrawableRes val Cook = R.drawable.ic_cook
     @DrawableRes val CookFill = R.drawable.ic_cook_fill
     /** 1등 왕관(옐로). */

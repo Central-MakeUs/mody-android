@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -87,26 +89,35 @@ private fun IllustrationDialogContent(
             .padding(start = 16.dp, end = 16.dp, top = 48.dp, bottom = 28.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Image(
-            painter = painterResource(illustration),
-            contentDescription = null,
-            modifier = Modifier.size(90.dp),
-        )
-        Spacer(modifier = Modifier.height(28.dp))
-        Text(
-            text = title,
-            style = ModyTheme.typography.b2,
-            color = ModyTheme.colors.gray10,
-            textAlign = TextAlign.Center,
-        )
-        if (message != null) {
-            Spacer(modifier = Modifier.height(4.dp))
+        // 문구는 원격 설정이라 길이 제한이 없다. 길면 이 부분만 스크롤하고 버튼은 늘 보이게 둔다 —
+        // 강제 업데이트는 닫을 수 없어 버튼이 화면 밖으로 밀리면 빠져나갈 길이 없다.
+        Column(
+            modifier = Modifier
+                .weight(1f, fill = false)
+                .verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Image(
+                painter = painterResource(illustration),
+                contentDescription = null,
+                modifier = Modifier.size(90.dp),
+            )
+            Spacer(modifier = Modifier.height(28.dp))
             Text(
-                text = message,
-                style = ModyTheme.typography.c2,
-                color = ModyTheme.colors.gray06,
+                text = title,
+                style = ModyTheme.typography.b2,
+                color = ModyTheme.colors.gray10,
                 textAlign = TextAlign.Center,
             )
+            if (message != null) {
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = message,
+                    style = ModyTheme.typography.c2,
+                    color = ModyTheme.colors.gray06,
+                    textAlign = TextAlign.Center,
+                )
+            }
         }
         Spacer(modifier = Modifier.height(36.dp))
         Box(

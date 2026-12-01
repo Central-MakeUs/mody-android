@@ -102,11 +102,17 @@ class RemoteConfigRepositoryImpl @Inject constructor() : RemoteConfigRepository 
         if (raw.isBlank()) return null
         return runCatching {
             val json = JSONObject(raw)
-            val title = json.optString("title").ifBlank { null }
-            val message = (json.optString("contents").ifBlank { json.optString("message") }).ifBlank { null }
+            val title = json.text("title")
+            val message = json.text("contents") ?: json.text("message")
             if (title == null && message == null) null else UpdateNotice(title = title, message = message)
         }.getOrNull()
     }
+
+    /**
+     * 문자열 필드만, 비어 있지 않을 때만. optString 은 JSON null 을 "null" 문자열로 돌려줘
+     * `{"title":null}` 이 화면에 "null" 로 찍힌다.
+     */
+    private fun JSONObject.text(key: String): String? = (opt(key) as? String)?.takeIf { it.isNotBlank() }
 
     /**
      * notice_flag JSON → [RemoteNotice]. 비었거나 파싱 실패면 공지 없음(null).
@@ -116,12 +122,12 @@ class RemoteConfigRepositoryImpl @Inject constructor() : RemoteConfigRepository 
         if (raw.isBlank()) return null
         return runCatching {
             val json = JSONObject(raw)
-            val title = json.optString("title")
-            val message = json.optString("contents").ifBlank { json.optString("message") }
-            if (title.isBlank() && message.isBlank()) return null
+            val title = json.text("title")
+            val message = json.text("contents") ?: json.text("message")
+            if (title == null && message == null) return null
             RemoteNotice(
-                title = title.ifBlank { "공지사항" },
-                message = message,
+                title = title ?: "공지사항",
+                message = message.orEmpty(),
                 skipPossible = json.optBoolean("skipPossible", true),
             )
         }.getOrNull()

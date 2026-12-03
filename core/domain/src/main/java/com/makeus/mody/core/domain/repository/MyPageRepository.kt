@@ -18,6 +18,9 @@ interface MyPageRepository {
     /** 체중 기록 생성. recordedOn: ISO(yyyy-MM-dd), weightKg: kg. */
     suspend fun recordWeight(recordedOn: String, weightKg: Double)
 
+    /** 목표 체중만 변경(20.0~300.0kg). 체중 기록은 남지 않고, 이후 [getWeightSummary] 의 목표에 반영된다. */
+    suspend fun updateTargetWeight(targetWeightKg: Double)
+
     /** 프로필 설정 상세(이름·생년월일·로그인 수단). */
     suspend fun getProfileDetail(): ProfileDetail
 

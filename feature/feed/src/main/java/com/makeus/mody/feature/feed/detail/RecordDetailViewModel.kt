@@ -46,7 +46,8 @@ class RecordDetailViewModel @Inject constructor(
 
     private val route = savedStateHandle.toRoute<FeedGraph.RecordDetailRoute>()
     private val groupId = route.groupId
-    private val date = LocalDate.parse(route.date)
+    /** null 이면 날짜를 모르는 진입(알림 딥링크). */
+    private val date: LocalDate? = route.date?.let(LocalDate::parse)
 
     /** 진행 중인 댓글 조회. 페이지를 빠르게 넘기면 이전 조회를 취소한다. */
     private var commentsJob: Job? = null
@@ -195,7 +196,10 @@ class RecordDetailViewModel @Inject constructor(
             }
     }
 
-    /** 그날 그룹 전체 기록을 커서 끝까지 모아 슬라이드용 리스트로 변환. */
+    /**
+     * 슬라이드용 기록 리스트. 날짜를 알면 그날 그룹 전체를, 모르면(알림 딥링크) 상세 API 가 주는
+     * 범위(그 기록 + 그보다 최신)를 커서 끝까지 모은다. 상세 응답엔 날짜가 없어 그날 전체는 못 만든다.
+     */
     private suspend fun loadAllRecords(): List<FeedCardUi> {
         val result = mutableListOf<FeedCardUi>()
         var cursor: Long? = null
@@ -203,10 +207,17 @@ class RecordDetailViewModel @Inject constructor(
         var guard = 0
         while (hasNext && guard < MAX_DETAIL_PAGES) {
             guard++
-            val page = feedRepository.getRecords(groupId, date, cursor = cursor)
-            result += page.records.map { it.toFeedCardUi() }
-            cursor = page.nextCursor
-            hasNext = page.hasNext && cursor != null
+            if (date != null) {
+                val page = feedRepository.getRecords(groupId, date, cursor = cursor)
+                result += page.records.map { it.toFeedCardUi() }
+                cursor = page.nextCursor
+                hasNext = page.hasNext && cursor != null
+            } else {
+                val page = feedRepository.getRecordDetail(groupId, route.recordId, cursor = cursor)
+                result += page.records.map { it.toFeedCardUi() }
+                cursor = page.nextCursor
+                hasNext = page.hasNext && cursor != null
+            }
         }
         return result.distinctBy { it.id }
     }

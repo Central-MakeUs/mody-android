@@ -13,4 +13,6 @@ dependencies {
     // Route 만 정의하고 NavHost 는 만지지 않으므로 navigation-compose·json 은 필요 없다.
     api(libs.kotlinx.coroutines.core)
     api(libs.kotlinx.serialization.core)
+
+    testImplementation(libs.junit)
 }

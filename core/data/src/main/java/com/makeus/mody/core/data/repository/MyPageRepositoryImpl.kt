@@ -14,6 +14,7 @@ import com.makeus.mody.core.domain.repository.MyPageRepository
 import com.makeus.mody.core.network.api.MyPageApi
 import com.makeus.mody.core.network.model.mypage.MyPageProfileResponse
 import com.makeus.mody.core.network.model.mypage.MyPageProfileUpdateRequest
+import com.makeus.mody.core.network.model.mypage.MyPageTargetWeightRequest
 import com.makeus.mody.core.network.model.mypage.MyPageWeightCreateRequest
 import com.makeus.mody.core.network.model.mypage.NotificationSettingRequest
 import com.makeus.mody.core.network.model.mypage.ScheduleRequest
@@ -50,6 +51,10 @@ class MyPageRepositoryImpl @Inject constructor(
         myPageApi.createWeight(
             MyPageWeightCreateRequest(recordedOn = recordedOn, weightKg = weightKg),
         ).unwrapResult()
+    }
+
+    override suspend fun updateTargetWeight(targetWeightKg: Double) {
+        myPageApi.updateTargetWeight(MyPageTargetWeightRequest(targetWeightKg = targetWeightKg)).unwrapResult()
     }
 
     override suspend fun getProfileDetail(): ProfileDetail =

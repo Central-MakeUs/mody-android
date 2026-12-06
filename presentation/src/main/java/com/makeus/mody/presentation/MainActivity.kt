@@ -198,7 +198,7 @@ class MainActivity : ComponentActivity() {
                     )
                     else -> Unit
                 }
-                // 화면·다이얼로그보다 위에 그리도록 마지막에 둔다.
+                // 화면 위에 그리도록 마지막에 둔다(다이얼로그는 별도 창이라 그 위로는 못 뜬다).
                 ModyToastHost(state = toastState)
                 }
             }

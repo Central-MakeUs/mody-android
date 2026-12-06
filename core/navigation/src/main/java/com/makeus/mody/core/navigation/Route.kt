@@ -207,6 +207,14 @@ sealed interface MyPageGraph : Route {
      */
     @Serializable
     data object HealthRationaleRoute : MyPageGraph
+
+    /** 공지사항 목록(최신순). */
+    @Serializable
+    data object NoticeListRoute : MyPageGraph
+
+    /** 공지사항 상세. */
+    @Serializable
+    data class NoticeDetailRoute(val noticeId: Long) : MyPageGraph
 }
 
 @Serializable

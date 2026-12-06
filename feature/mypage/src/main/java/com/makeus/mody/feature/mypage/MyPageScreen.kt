@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
@@ -36,8 +37,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.makeus.mody.core.commonui.health.openHealthConnect
 import com.makeus.mody.core.designsystem.component.ModyAvatar
 import com.makeus.mody.core.designsystem.component.ModyAvatarSkeleton
-import com.makeus.mody.core.designsystem.component.ModyButton
-import com.makeus.mody.core.designsystem.component.ModyButtonVariant
 import com.makeus.mody.core.designsystem.component.ModyLogoTopBar
 import com.makeus.mody.core.designsystem.component.ModyTextSkeleton
 import com.makeus.mody.core.designsystem.icon.ModyIcons
@@ -45,6 +44,8 @@ import com.makeus.mody.core.designsystem.theme.ModyTheme
 import com.makeus.mody.core.model.WeightSummary
 import com.makeus.mody.feature.mypage.contract.MyPageIntent
 import com.makeus.mody.feature.mypage.contract.MyPageState
+import com.makeus.mody.feature.mypage.feedback.FeedbackSheet
+import com.makeus.mody.feature.mypage.weight.TargetWeightSheet
 import com.makeus.mody.feature.mypage.weight.WeightRecordSheet
 import kotlin.math.roundToInt
 
@@ -54,6 +55,13 @@ fun MyPageScreen(viewModel: MyPageViewModel = hiltViewModel()) {
     val context = LocalContext.current
     // 탭 진입 시 최신화(다른 화면에서 프로필/체중 변경 반영). VM은 탭 전환에도 유지되므로 재조회 필요.
     LaunchedEffect(Unit) { viewModel.onIntent(MyPageIntent.Refresh) }
+    // 의견 전송 결과(성공·실패) → 토스트 1회.
+    LaunchedEffect(state.feedbackNotice) {
+        state.feedbackNotice?.let {
+            Toast.makeText(context, it, Toast.LENGTH_SHORT).show()
+            viewModel.onIntent(MyPageIntent.FeedbackNoticeShown)
+        }
+    }
     // 체중 저장 실패 → 토스트 1회(시트는 유지되어 재시도 가능).
     LaunchedEffect(state.weightError) {
         state.weightError?.let {
@@ -108,18 +116,21 @@ private fun MyPageContent(
             weight = state.weight,
             isLoaded = state.isWeightLoaded,
             onRecordClick = { onIntent(MyPageIntent.WeightRecordClicked) },
+            onTargetClick = { onIntent(MyPageIntent.TargetWeightClicked) },
         )
 
         Spacer(modifier = Modifier.height(8.dp))
         SectionDivider()
 
+        // 순서는 시안 129:3774. (시안 5번째 "문의 및 약관 확인"은 "공지사항" 오타 — 기획 확인)
         SettingsRow("알림 설정") { onIntent(MyPageIntent.NotificationSettingClicked) }
         SettingsRow("그룹 설정") { onIntent(MyPageIntent.GroupSettingClicked) }
+        // 스토어 정책 필수: 이용약관·개인정보처리방침·문의를 모은 지원 페이지(인앱 WebView).
+        SettingsRow("문의 및 약관 확인") { onIntent(MyPageIntent.SupportClicked) }
         // 건강 데이터 연동(걸음 수 챌린지용).
         SettingsRow("건강 데이터 연동 설정") { onIntent(MyPageIntent.HealthDataSettingClicked) }
-
-        // 스토어 정책 필수: 이용약관·개인정보처리방침·문의를 모은 지원 페이지(인앱 WebView).
-        SettingsRow("문의 및 약관확인") { onIntent(MyPageIntent.SupportClicked) }
+        SettingsRow("공지사항") { onIntent(MyPageIntent.NoticeClicked) }
+        SettingsRow("모디에 의견 남기기") { onIntent(MyPageIntent.FeedbackClicked) }
         // 떠 있는 하단 탭 바에 마지막 항목이 가리지 않게.
         Spacer(modifier = Modifier.height(LocalBottomBarInset.current))
     }
@@ -133,6 +144,24 @@ private fun MyPageContent(
                 onIntent(MyPageIntent.WeightRecordSubmitted(recordedOn, weightKg))
             },
             onDismiss = { onIntent(MyPageIntent.WeightRecordDismissed) },
+        )
+    }
+
+    if (state.showTargetWeightSheet) {
+        TargetWeightSheet(
+            // 휠 기본값 = 지금 목표(없으면 현재 체중, 그것도 없으면 60kg).
+            initialWeightKg = (state.weight?.targetKg ?: state.weight?.currentKg)?.roundToInt() ?: 60,
+            isSaving = state.isUpdatingTargetWeight,
+            onConfirm = { onIntent(MyPageIntent.TargetWeightSubmitted(it)) },
+            onDismiss = { onIntent(MyPageIntent.TargetWeightDismissed) },
+        )
+    }
+
+    if (state.showFeedbackSheet) {
+        FeedbackSheet(
+            isSending = state.isSendingFeedback,
+            onSubmit = { type, content -> onIntent(MyPageIntent.FeedbackSubmitted(type, content)) },
+            onDismiss = { onIntent(MyPageIntent.FeedbackDismissed) },
         )
     }
 }
@@ -221,6 +250,7 @@ private fun WeightSection(
     weight: WeightSummary?,
     isLoaded: Boolean,
     onRecordClick: () -> Unit,
+    onTargetClick: () -> Unit,
 ) {
     Column(modifier = Modifier.padding(horizontal = 24.dp)) {
         Text(
@@ -238,13 +268,27 @@ private fun WeightSection(
         ) {
             WeightCard(weight = weight, isLoaded = isLoaded)
             Spacer(modifier = Modifier.height(16.dp))
-            ModyButton(
-                text = "체중 기록하기",
-                onClick = onRecordClick,
-                variant = ModyButtonVariant.Dark,
-                modifier = Modifier.fillMaxWidth(),
-            )
+            // 시안 129:3815: 두 버튼 반반, 간격 10.
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                WeightActionButton(text = "체중 기록", onClick = onRecordClick, modifier = Modifier.weight(1f))
+                WeightActionButton(text = "목표 체중 변경", onClick = onTargetClick, modifier = Modifier.weight(1f))
+            }
         }
+    }
+}
+
+/** 체중 카드 버튼(시안 129:3816): 높이 40, radius 8, Gray9 바탕 · 흰 B6. ModyButton(48·12)과 규격이 달라 따로 둔다. */
+@Composable
+private fun WeightActionButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .height(40.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .background(ModyTheme.colors.gray09)
+            .clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text = text, style = ModyTheme.typography.b6, color = ModyTheme.colors.white)
     }
 }
 

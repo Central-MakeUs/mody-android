@@ -21,8 +21,18 @@ data class MyPageState(
     val showWeightSheet: Boolean = false,
     /** 체중 기록 저장 중. */
     val isRecordingWeight: Boolean = false,
-    /** 체중 기록 저장 실패 메시지(토스트 후 소비). */
+    /** 체중 기록·목표 체중 저장 실패 메시지(토스트 후 소비). */
     val weightError: String? = null,
+    /** 목표 체중 변경 바텀시트 표시 여부. */
+    val showTargetWeightSheet: Boolean = false,
+    /** 목표 체중 저장 중. */
+    val isUpdatingTargetWeight: Boolean = false,
+    /** 의견 보내기 바텀시트 표시 여부. */
+    val showFeedbackSheet: Boolean = false,
+    /** 의견 전송 중. */
+    val isSendingFeedback: Boolean = false,
+    /** 의견 전송 결과 안내(성공·실패, 토스트 후 소비). */
+    val feedbackNotice: String? = null,
     /** 상단바 알림 아이콘 뱃지(안 읽은 알림 존재). */
     val hasUnreadNotification: Boolean = false,
     /**

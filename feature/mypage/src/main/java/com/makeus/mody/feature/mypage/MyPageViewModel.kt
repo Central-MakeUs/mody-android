@@ -3,6 +3,7 @@ package com.makeus.mody.feature.mypage
 import androidx.lifecycle.viewModelScope
 import com.makeus.mody.core.commonui.base.BaseViewModel
 import com.makeus.mody.core.domain.notification.UnreadNotificationStore
+import com.makeus.mody.core.model.FeedbackType
 import com.makeus.mody.core.model.HealthAvailability
 import com.makeus.mody.core.domain.repository.HealthRepository
 import com.makeus.mody.core.domain.repository.MyPageRepository
@@ -80,6 +81,56 @@ class MyPageViewModel @Inject constructor(
             }
 
             is MyPageIntent.HealthSettingsLaunched -> setState { copy(healthSettingsRequest = null) }
+
+            is MyPageIntent.TargetWeightClicked -> setState { copy(showTargetWeightSheet = true) }
+            is MyPageIntent.TargetWeightDismissed -> setState { copy(showTargetWeightSheet = false) }
+            is MyPageIntent.TargetWeightSubmitted -> updateTargetWeight(intent.targetWeightKg)
+
+            is MyPageIntent.NoticeClicked ->
+                navigationHelper.navigate(NavigationEvent.To(MyPageGraph.NoticeListRoute))
+
+            is MyPageIntent.FeedbackClicked -> setState { copy(showFeedbackSheet = true) }
+            is MyPageIntent.FeedbackDismissed -> setState { copy(showFeedbackSheet = false) }
+            is MyPageIntent.FeedbackSubmitted -> sendFeedback(intent.type, intent.content)
+            is MyPageIntent.FeedbackNoticeShown -> setState { copy(feedbackNotice = null) }
+        }
+    }
+
+    /** 목표 체중만 변경. 성공하면 요약을 다시 받아 카드에 반영하고 시트를 닫는다. */
+    private fun updateTargetWeight(targetWeightKg: Double) = viewModelScope.launch {
+        if (currentState.isUpdatingTargetWeight) return@launch
+        setState { copy(isUpdatingTargetWeight = true, weightError = null) }
+        try {
+            myPageRepository.updateTargetWeight(targetWeightKg)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // 시트는 유지해 고른 값 그대로 다시 시도할 수 있게.
+            setState { copy(isUpdatingTargetWeight = false, weightError = "저장에 실패했어요. 다시 시도해주세요.") }
+            return@launch
+        }
+        // 변경은 이미 성공 — 요약 재조회가 실패해도 목표 칸만은 고른 값으로 맞춘다.
+        val w = weightSummaryOrNull()
+        setState {
+            copy(
+                weight = w ?: weight?.copy(targetKg = targetWeightKg),
+                isUpdatingTargetWeight = false,
+                showTargetWeightSheet = false,
+            )
+        }
+    }
+
+    /** 의견 전송. 성공하면 시트를 닫고, 실패하면 쓴 내용을 지키도록 시트를 유지한다. */
+    private fun sendFeedback(type: FeedbackType, content: String) = viewModelScope.launch {
+        if (currentState.isSendingFeedback) return@launch
+        setState { copy(isSendingFeedback = true) }
+        try {
+            myPageRepository.sendFeedback(type, content)
+            setState { copy(isSendingFeedback = false, showFeedbackSheet = false, feedbackNotice = "소중한 의견 감사해요!") }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            setState { copy(isSendingFeedback = false, feedbackNotice = "의견을 보내지 못했어요. 다시 시도해주세요.") }
         }
     }
 

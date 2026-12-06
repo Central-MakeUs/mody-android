@@ -92,6 +92,40 @@ fun WeightRecordSheet(
     }
 }
 
+/**
+ * 목표 체중 변경 바텀시트. 시안에 이 시트가 없어 체중 기록 시트에서 날짜 칸을 뺀 모양으로 둔다
+ * (라벨 "목표 체중", 버튼 "변경 완료"). 휠 범위·단위는 체중 기록과 같다.
+ * @param initialWeightKg 휠 기본 선택값(지금 목표 체중).
+ */
+@Composable
+fun TargetWeightSheet(
+    initialWeightKg: Int,
+    isSaving: Boolean,
+    onConfirm: (targetWeightKg: Double) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var weight by remember { mutableIntStateOf(initialWeightKg.coerceIn(WEIGHTS.first(), WEIGHTS.last())) }
+    ModyBottomSheet(onDismissRequest = onDismiss, skipPartiallyExpanded = true) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp)
+                .padding(bottom = 16.dp),
+        ) {
+            FieldLabel("목표 체중")
+            WeightWheel(value = weight, onChange = { weight = it })
+
+            Spacer(modifier = Modifier.height(24.dp))
+            ModyButton(
+                text = "변경 완료",
+                onClick = { onConfirm(weight.toDouble()) },
+                variant = ModyButtonVariant.Primary,
+                enabled = !isSaving,
+            )
+        }
+    }
+}
+
 @Composable
 private fun FieldLabel(text: String) {
     Text(

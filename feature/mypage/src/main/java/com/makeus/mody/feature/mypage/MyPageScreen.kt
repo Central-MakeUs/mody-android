@@ -149,8 +149,8 @@ private fun MyPageContent(
 
     if (state.showTargetWeightSheet) {
         TargetWeightSheet(
-            // 휠 기본값 = 지금 목표(없으면 현재 체중, 그것도 없으면 60kg).
-            initialWeightKg = (state.weight?.targetKg ?: state.weight?.currentKg)?.roundToInt() ?: 60,
+            // 입력칸 초깃값 = 지금 목표(없으면 빈 칸).
+            initialWeightKg = state.weight?.targetKg,
             isSaving = state.isUpdatingTargetWeight,
             onConfirm = { onIntent(MyPageIntent.TargetWeightSubmitted(it)) },
             onDismiss = { onIntent(MyPageIntent.TargetWeightDismissed) },

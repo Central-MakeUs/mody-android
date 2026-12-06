@@ -14,14 +14,21 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -30,6 +37,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -40,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import com.makeus.mody.core.designsystem.icon.ModyIcons
 import com.makeus.mody.core.designsystem.theme.ModyTheme
 import kotlinx.coroutines.delay
+import kotlin.math.roundToInt
 
 /** 토스트 종류. 지금은 모양이 같다(앱 아이콘) — 성공·안내를 나눌 시안이 오면 여기서 갈린다. */
 enum class ModyToastType { Info, Success }
@@ -67,6 +79,38 @@ class ModyToastState {
     internal fun dismiss(id: Long) {
         if (current?.id == id) current = null
     }
+
+    /**
+     * 화면 아래쪽 바(하단 탭 바·댓글 입력바)의 위 끝 — 창 바닥에서 잰 px. 토스트는 이 위에 뜬다.
+     * 여러 화면이 잠깐 겹칠 수 있어(화면 전환 중) 키별로 들고 가장 높은 것을 쓴다.
+     */
+    private val anchors = mutableStateMapOf<Any, Int>()
+    internal val anchorPx: Int get() = anchors.values.maxOrNull() ?: 0
+
+    internal fun setAnchor(key: Any, px: Int) {
+        anchors[key] = px
+    }
+
+    internal fun clearAnchor(key: Any) {
+        anchors.remove(key)
+    }
+}
+
+/**
+ * 화면 아래에 붙은 바(하단 탭 바·입력바)에 붙이면 토스트가 그 바로 위에 뜬다.
+ * 키보드가 올라와 바가 따라 올라가도 위치를 다시 잰다. 화면을 떠나면 자동으로 빠진다.
+ */
+@Composable
+fun Modifier.modyToastAnchor(): Modifier {
+    val toast = LocalModyToast.current
+    val view = LocalView.current
+    val key = remember { Any() }
+    DisposableEffect(toast, key) {
+        onDispose { toast.clearAnchor(key) }
+    }
+    return onGloballyPositioned { coords ->
+        toast.setAnchor(key, (view.height - coords.positionInWindow().y).roundToInt().coerceAtLeast(0))
+    }
 }
 
 /**
@@ -81,8 +125,8 @@ private const val TOAST_DURATION_MS = 2_000L
 /**
  * 토스트를 그리는 자리. 화면 루트 맨 위에 둔다.
  *
- * 위치는 화면 위쪽(상태바 아래 12)에서 내려온다 — 아래쪽은 하단 탭 바·댓글 입력바·키보드가
- * 화면마다 달라 어디에 둬도 무언가를 가린다.
+ * 위치는 화면 아래쪽. 바([modyToastAnchor])가 있으면 그 위 12, 없으면 시스템 내비게이션 위 24
+ * (키보드가 떠 있으면 키보드 위)에서 올라온다.
  */
 @Composable
 fun ModyToastHost(state: ModyToastState, modifier: Modifier = Modifier) {
@@ -97,17 +141,25 @@ fun ModyToastHost(state: ModyToastState, modifier: Modifier = Modifier) {
         state.dismiss(data.id)
     }
 
+    val density = LocalDensity.current
+    val anchor = state.anchorPx
     Box(
         modifier = modifier
-            .fillMaxWidth()
-            .statusBarsPadding()
-            .padding(top = 12.dp, start = 24.dp, end = 24.dp),
-        contentAlignment = Alignment.TopCenter,
+            .fillMaxSize()
+            .then(
+                if (anchor > 0) {
+                    Modifier.padding(bottom = with(density) { anchor.toDp() } + 12.dp)
+                } else {
+                    Modifier.windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime)).padding(bottom = 24.dp)
+                },
+            )
+            .padding(horizontal = 24.dp),
+        contentAlignment = Alignment.BottomCenter,
     ) {
         AnimatedVisibility(
             visible = data != null,
-            enter = fadeIn() + slideInVertically { -it },
-            exit = fadeOut() + slideOutVertically { -it },
+            enter = fadeIn() + slideInVertically { it / 2 },
+            exit = fadeOut() + slideOutVertically { it / 2 },
         ) {
             shown?.let { ModyToast(message = it.message, type = it.type) }
         }

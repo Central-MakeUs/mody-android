@@ -69,6 +69,7 @@ import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.makeus.mody.core.designsystem.component.modyToastAnchor
 import com.makeus.mody.core.designsystem.component.LocalModyToast
 import com.makeus.mody.core.designsystem.component.ModyAvatar
 import com.makeus.mody.core.designsystem.component.ModyBackTopBar
@@ -144,17 +145,20 @@ private fun RecordDetailContent(
 
         // 응원 댓글 입력바: 기능이 열렸을 때만 노출(닫히면 전송도 차단).
         if (state.commentEnabled) {
-            EmojiBar(
-                // 전송 중에도 누를 수 있다 — 미리 붙고 순서대로 보내진다(도배 제한은 ViewModel 이 한다).
-                enabled = state.records.isNotEmpty(),
-                onClick = { onIntent(RecordDetailIntent.EmojiClicked(it)) },
-            )
-            CommentInputBar(
-                value = state.commentInput,
-                canSend = state.canSend,
-                onChange = { onIntent(RecordDetailIntent.CommentInputChanged(it)) },
-                onSend = { onIntent(RecordDetailIntent.SendCommentClicked) },
-            )
+            // 토스트(이모지 도배 제한 등)가 이모지 바·입력바 위에 뜨도록.
+            Column(modifier = Modifier.modyToastAnchor()) {
+                EmojiBar(
+                    // 전송 중에도 누를 수 있다 — 미리 붙고 순서대로 보내진다(도배 제한은 ViewModel 이 한다).
+                    enabled = state.records.isNotEmpty(),
+                    onClick = { onIntent(RecordDetailIntent.EmojiClicked(it)) },
+                )
+                CommentInputBar(
+                    value = state.commentInput,
+                    canSend = state.canSend,
+                    onChange = { onIntent(RecordDetailIntent.CommentInputChanged(it)) },
+                    onSend = { onIntent(RecordDetailIntent.SendCommentClicked) },
+                )
+            }
         }
     }
 

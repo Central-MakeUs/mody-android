@@ -1,6 +1,5 @@
 package com.makeus.mody.feature.challenge.challenge
 
-import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -30,9 +29,11 @@ import androidx.health.connect.client.PermissionController
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.material3.Text
 import com.makeus.mody.core.commonui.health.openHealthConnect
+import com.makeus.mody.core.designsystem.component.LocalModyToast
 import com.makeus.mody.core.designsystem.component.ModyDialog
 import com.makeus.mody.core.designsystem.component.ModyErrorDialog
 import com.makeus.mody.core.designsystem.component.ModyLogoTopBar
+import com.makeus.mody.core.designsystem.component.ModyToastType
 import com.makeus.mody.core.designsystem.theme.ModyTheme
 import com.makeus.mody.feature.challenge.challenge.component.ChallengeTabContent
 import com.makeus.mody.feature.challenge.challenge.component.SoloGroupEmpty
@@ -75,11 +76,12 @@ fun ChallengeScreen(viewModel: ChallengeViewModel = hiltViewModel()) {
         viewModel.onIntent(ChallengeIntent.HealthPermissionRequestLaunched)
     }
 
-    // 콕 찌르기 성공 안내. 다른 화면(알림 설정 등)과 같은 Toast 방식.
+    // 콕 찌르기 성공 안내 → 모디 토스트(성공).
     val context = LocalContext.current
+    val toast = LocalModyToast.current
     LaunchedEffect(state.toastMessage) {
         state.toastMessage?.let {
-            Toast.makeText(context, it, Toast.LENGTH_SHORT).show()
+            toast.show(it, ModyToastType.Success)
             viewModel.onIntent(ChallengeIntent.ToastShown)
         }
     }

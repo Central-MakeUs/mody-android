@@ -149,8 +149,10 @@ private fun NotificationType.iconRes(): Int = when (this) {
     NotificationType.GROUP_JOINED,
     NotificationType.GROUP_MEMBER_JOINED -> R.drawable.ic_party
 
-    NotificationType.EXERCISE_REMINDER -> R.drawable.ic_exercise
-    NotificationType.MEAL_REMINDER -> R.drawable.ic_cook
+    NotificationType.EXERCISE_REMINDER,
+    NotificationType.BUDDY_EXERCISE_RECORDED -> R.drawable.ic_exercise
+    NotificationType.MEAL_REMINDER,
+    NotificationType.BUDDY_MEAL_RECORDED -> R.drawable.ic_cook
 
     NotificationType.COMMENT,
     NotificationType.COMMENT_CREATED -> R.drawable.ic_comment

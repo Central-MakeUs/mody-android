@@ -19,8 +19,8 @@ sealed class MyPageIntent : UiIntent {
     /** "기록 완료" → 서버 저장. recordedOn: ISO(yyyy-MM-dd). */
     data class WeightRecordSubmitted(val recordedOn: String, val weightKg: Double) : MyPageIntent()
 
-    /** 체중 저장 실패 토스트 소비. */
-    data object WeightErrorShown : MyPageIntent()
+    /** 실패 다이얼로그 확인. */
+    data object ActionErrorShown : MyPageIntent()
     data object NotificationSettingClicked : MyPageIntent()
     data object GroupSettingClicked : MyPageIntent()
     data object HealthDataSettingClicked : MyPageIntent()
@@ -52,6 +52,6 @@ sealed class MyPageIntent : UiIntent {
     /** "의견 보내기" → 서버 전송. */
     data class FeedbackSubmitted(val type: FeedbackType, val content: String) : MyPageIntent()
 
-    /** 의견 전송 결과 토스트 소비. */
+    /** 의견 전송 성공 토스트 소비. */
     data object FeedbackNoticeShown : MyPageIntent()
 }

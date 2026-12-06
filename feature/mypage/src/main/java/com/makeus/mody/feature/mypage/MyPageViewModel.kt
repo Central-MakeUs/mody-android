@@ -5,6 +5,7 @@ import com.makeus.mody.core.commonui.base.BaseViewModel
 import com.makeus.mody.core.domain.notification.UnreadNotificationStore
 import com.makeus.mody.core.model.FeedbackType
 import com.makeus.mody.core.model.HealthAvailability
+import com.makeus.mody.core.model.error.toErrorAlert
 import com.makeus.mody.core.domain.repository.HealthRepository
 import com.makeus.mody.core.domain.repository.MyPageRepository
 import com.makeus.mody.core.navigation.MyPageGraph
@@ -63,7 +64,7 @@ class MyPageViewModel @Inject constructor(
             is MyPageIntent.WeightRecordClicked -> setState { copy(showWeightSheet = true) }
             is MyPageIntent.WeightRecordDismissed -> setState { copy(showWeightSheet = false) }
             is MyPageIntent.WeightRecordSubmitted -> recordWeight(intent.recordedOn, intent.weightKg)
-            is MyPageIntent.WeightErrorShown -> setState { copy(weightError = null) }
+            is MyPageIntent.ActionErrorShown -> setState { copy(actionError = null) }
 
             // Health Connect 가 깔려 있으면 설정 화면에서 어디를 눌러야 할지 몰라 이탈해서,
             // 3단계 안내를 먼저 보여준다(가이드 화면이 설정 진입까지 책임진다).
@@ -99,14 +100,14 @@ class MyPageViewModel @Inject constructor(
     /** 목표 체중만 변경. 성공하면 요약을 다시 받아 카드에 반영하고 시트를 닫는다. */
     private fun updateTargetWeight(targetWeightKg: Double) = viewModelScope.launch {
         if (currentState.isUpdatingTargetWeight) return@launch
-        setState { copy(isUpdatingTargetWeight = true, weightError = null) }
+        setState { copy(isUpdatingTargetWeight = true, actionError = null) }
         try {
             myPageRepository.updateTargetWeight(targetWeightKg)
         } catch (e: CancellationException) {
             throw e
-        } catch (_: Exception) {
-            // 시트는 유지해 고른 값 그대로 다시 시도할 수 있게.
-            setState { copy(isUpdatingTargetWeight = false, weightError = "저장에 실패했어요. 다시 시도해주세요.") }
+        } catch (e: Exception) {
+            // 시트는 유지해 입력값 그대로 다시 시도할 수 있게. 범위 오류(MEMBER306) 등 서버 문구를 그대로 보여준다.
+            setState { copy(isUpdatingTargetWeight = false, actionError = e.toErrorAlert("목표 체중을 저장하지 못했어요")) }
             return@launch
         }
         // 변경은 이미 성공 — 요약 재조회가 실패해도 목표 칸만은 고른 값으로 맞춘다.
@@ -129,14 +130,14 @@ class MyPageViewModel @Inject constructor(
             setState { copy(isSendingFeedback = false, showFeedbackSheet = false, feedbackNotice = "소중한 의견 감사해요!") }
         } catch (e: CancellationException) {
             throw e
-        } catch (_: Exception) {
-            setState { copy(isSendingFeedback = false, feedbackNotice = "의견을 보내지 못했어요. 다시 시도해주세요.") }
+        } catch (e: Exception) {
+            setState { copy(isSendingFeedback = false, actionError = e.toErrorAlert("의견을 보내지 못했어요")) }
         }
     }
 
     private fun recordWeight(recordedOn: String, weightKg: Double) = viewModelScope.launch {
         if (currentState.isRecordingWeight) return@launch
-        setState { copy(isRecordingWeight = true, weightError = null) }
+        setState { copy(isRecordingWeight = true, actionError = null) }
         try {
             myPageRepository.recordWeight(recordedOn, weightKg)
             // 저장 성공 → 요약 갱신(실패해도 기존 값 유지). 시트 닫기.
@@ -144,9 +145,9 @@ class MyPageViewModel @Inject constructor(
             setState { copy(weight = w ?: weight, isRecordingWeight = false, showWeightSheet = false) }
         } catch (e: CancellationException) {
             throw e
-        } catch (_: Exception) {
-            // 저장 실패 → 시트 유지 + 에러 노출(입력값 보존, 재시도 가능).
-            setState { copy(isRecordingWeight = false, weightError = "저장에 실패했어요. 다시 시도해주세요.") }
+        } catch (e: Exception) {
+            // 저장 실패 → 시트 유지 + 다이얼로그(입력값 보존, 재시도 가능).
+            setState { copy(isRecordingWeight = false, actionError = e.toErrorAlert("체중을 저장하지 못했어요")) }
         }
     }
 

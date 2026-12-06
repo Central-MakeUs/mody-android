@@ -37,6 +37,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.makeus.mody.core.commonui.health.openHealthConnect
 import com.makeus.mody.core.designsystem.component.ModyAvatar
 import com.makeus.mody.core.designsystem.component.ModyAvatarSkeleton
+import com.makeus.mody.core.designsystem.component.ModyErrorDialog
 import com.makeus.mody.core.designsystem.component.ModyLogoTopBar
 import com.makeus.mody.core.designsystem.component.ModyTextSkeleton
 import com.makeus.mody.core.designsystem.icon.ModyIcons
@@ -55,18 +56,11 @@ fun MyPageScreen(viewModel: MyPageViewModel = hiltViewModel()) {
     val context = LocalContext.current
     // 탭 진입 시 최신화(다른 화면에서 프로필/체중 변경 반영). VM은 탭 전환에도 유지되므로 재조회 필요.
     LaunchedEffect(Unit) { viewModel.onIntent(MyPageIntent.Refresh) }
-    // 의견 전송 결과(성공·실패) → 토스트 1회.
+    // 의견 전송 성공 → 토스트 1회. 실패는 아래 다이얼로그(실패는 확인을 받아야 놓치지 않는다).
     LaunchedEffect(state.feedbackNotice) {
         state.feedbackNotice?.let {
             Toast.makeText(context, it, Toast.LENGTH_SHORT).show()
             viewModel.onIntent(MyPageIntent.FeedbackNoticeShown)
-        }
-    }
-    // 체중 저장 실패 → 토스트 1회(시트는 유지되어 재시도 가능).
-    LaunchedEffect(state.weightError) {
-        state.weightError?.let {
-            Toast.makeText(context, it, Toast.LENGTH_SHORT).show()
-            viewModel.onIntent(MyPageIntent.WeightErrorShown)
         }
     }
     // 건강 데이터 연동 설정 → Health Connect(시스템). 앱 내 화면 없이 그쪽으로 넘긴다.
@@ -154,6 +148,15 @@ private fun MyPageContent(
             isSaving = state.isUpdatingTargetWeight,
             onConfirm = { onIntent(MyPageIntent.TargetWeightSubmitted(it)) },
             onDismiss = { onIntent(MyPageIntent.TargetWeightDismissed) },
+        )
+    }
+
+    // 사용자가 누른 동작의 실패는 다이얼로그. 시트 위에 떠서 확인 후 그대로 다시 보낼 수 있다.
+    state.actionError?.let { error ->
+        ModyErrorDialog(
+            title = error.title,
+            message = error.message,
+            onDismiss = { onIntent(MyPageIntent.ActionErrorShown) },
         )
     }
 

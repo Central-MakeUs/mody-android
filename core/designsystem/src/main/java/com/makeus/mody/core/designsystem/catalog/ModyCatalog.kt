@@ -25,6 +25,8 @@ import com.makeus.mody.core.designsystem.component.ModyButtonVariant
 import com.makeus.mody.core.designsystem.component.ModyChip
 import com.makeus.mody.core.designsystem.component.ModyChipStyle
 import com.makeus.mody.core.designsystem.component.ModyLoadingIndicator
+import com.makeus.mody.core.designsystem.component.ModyToast
+import com.makeus.mody.core.designsystem.component.ModyToastType
 import com.makeus.mody.core.designsystem.component.ModySwitch
 import com.makeus.mody.core.designsystem.component.ModyTextField
 import com.makeus.mody.core.designsystem.component.ModyTextSkeleton
@@ -117,6 +119,11 @@ private fun ModyCatalog() {
 
         CatalogSection("Loading") {
             ModyLoadingIndicator()
+        }
+
+        CatalogSection("Toast") {
+            ModyToast(message = "버디님에게 알림을 보냈어요", type = ModyToastType.Success)
+            ModyToast(message = "이모지는 잠시 후에 다시 보낼 수 있어요", type = ModyToastType.Info)
         }
     }
 }

@@ -1,5 +1,6 @@
 package com.makeus.mody.core.domain.repository
 
+import com.makeus.mody.core.model.FeedbackType
 import com.makeus.mody.core.model.ExerciseSchedule
 import com.makeus.mody.core.model.MealSchedule
 import com.makeus.mody.core.model.MyProfile
@@ -20,6 +21,9 @@ interface MyPageRepository {
 
     /** 목표 체중만 변경(20.0~300.0kg). 체중 기록은 남지 않고, 이후 [getWeightSummary] 의 목표에 반영된다. */
     suspend fun updateTargetWeight(targetWeightKg: Double)
+
+    /** 모디에게 의견 보내기. [content] 는 앞뒤 공백을 지워 1~[FeedbackType.MAX_CONTENT_LENGTH] 자. */
+    suspend fun sendFeedback(type: FeedbackType, content: String)
 
     /** 프로필 설정 상세(이름·생년월일·로그인 수단). */
     suspend fun getProfileDetail(): ProfileDetail

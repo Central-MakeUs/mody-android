@@ -4,6 +4,7 @@ import com.makeus.mody.core.data.cache.NotificationSettingsCache
 import com.makeus.mody.core.data.mapper.toDomain
 import com.makeus.mody.core.data.mapper.toItem
 import com.makeus.mody.core.model.ExerciseSchedule
+import com.makeus.mody.core.model.FeedbackType
 import com.makeus.mody.core.model.LoginType
 import com.makeus.mody.core.model.MealSchedule
 import com.makeus.mody.core.model.MyProfile
@@ -12,6 +13,7 @@ import com.makeus.mody.core.model.ProfileDetail
 import com.makeus.mody.core.model.WeightSummary
 import com.makeus.mody.core.domain.repository.MyPageRepository
 import com.makeus.mody.core.network.api.MyPageApi
+import com.makeus.mody.core.network.model.mypage.MyPageFeedbackRequest
 import com.makeus.mody.core.network.model.mypage.MyPageProfileResponse
 import com.makeus.mody.core.network.model.mypage.MyPageProfileUpdateRequest
 import com.makeus.mody.core.network.model.mypage.MyPageTargetWeightRequest
@@ -55,6 +57,10 @@ class MyPageRepositoryImpl @Inject constructor(
 
     override suspend fun updateTargetWeight(targetWeightKg: Double) {
         myPageApi.updateTargetWeight(MyPageTargetWeightRequest(targetWeightKg = targetWeightKg)).unwrapResult()
+    }
+
+    override suspend fun sendFeedback(type: FeedbackType, content: String) {
+        myPageApi.sendFeedback(MyPageFeedbackRequest(feedbackType = type.name, content = content.trim())).unwrapResult()
     }
 
     override suspend fun getProfileDetail(): ProfileDetail =

@@ -39,6 +39,15 @@ data class MyPageTargetWeightRequest(
     val targetWeightKg: Double,
 )
 
+/** POST /api/v1/mypage/feedbacks — 모디에게 의견 보내기. */
+@Serializable
+data class MyPageFeedbackRequest(
+    /** IMPROVEMENT / FEATURE_REQUEST / BUG / OTHER. */
+    val feedbackType: String,
+    /** 앞뒤 공백 제거 후 1~1000자. */
+    val content: String,
+)
+
 /** PATCH /api/v1/mypage/target-weight 응답. */
 @Serializable
 data class MyPageTargetWeightResponse(

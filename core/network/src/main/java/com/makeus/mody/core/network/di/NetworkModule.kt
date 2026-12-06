@@ -10,6 +10,7 @@ import com.makeus.mody.core.network.api.ModyApi
 import com.makeus.mody.core.network.api.NotificationApi
 import com.makeus.mody.core.network.api.OnboardingApi
 import com.makeus.mody.core.network.api.MyPageApi
+import com.makeus.mody.core.network.api.NoticeApi
 import com.makeus.mody.core.network.api.RecordApi
 import com.makeus.mody.core.network.api.UploadApi
 import com.makeus.mody.core.network.calladapter.ModyCallAdapterFactory
@@ -164,6 +165,11 @@ object NetworkModule {
     @Singleton
     fun provideMyPageApi(retrofit: Retrofit): MyPageApi =
         retrofit.create(MyPageApi::class.java)
+
+    @Provides
+    @Singleton
+    fun provideNoticeApi(retrofit: Retrofit): NoticeApi =
+        retrofit.create(NoticeApi::class.java)
 
     @Provides
     @Singleton

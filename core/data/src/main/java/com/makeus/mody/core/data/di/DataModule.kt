@@ -10,6 +10,7 @@ import com.makeus.mody.core.data.repository.GroupRepositoryImpl
 import com.makeus.mody.core.data.repository.ImageShareRepositoryImpl
 import com.makeus.mody.core.data.repository.ImageUploadRepositoryImpl
 import com.makeus.mody.core.data.repository.MyPageRepositoryImpl
+import com.makeus.mody.core.data.repository.NoticeRepositoryImpl
 import com.makeus.mody.core.data.repository.NotificationRepositoryImpl
 import com.makeus.mody.core.data.repository.OnboardingRepositoryImpl
 import com.makeus.mody.core.data.repository.PushTokenRepositoryImpl
@@ -27,6 +28,7 @@ import com.makeus.mody.core.domain.repository.GroupRepository
 import com.makeus.mody.core.domain.repository.ImageShareRepository
 import com.makeus.mody.core.domain.repository.ImageUploadRepository
 import com.makeus.mody.core.domain.repository.MyPageRepository
+import com.makeus.mody.core.domain.repository.NoticeRepository
 import com.makeus.mody.core.domain.repository.NotificationRepository
 import com.makeus.mody.core.domain.repository.OnboardingRepository
 import com.makeus.mody.core.domain.repository.PushTokenRepository
@@ -99,6 +101,10 @@ abstract class DataModule {
     @Binds
     @Singleton
     abstract fun bindMyPageRepository(impl: MyPageRepositoryImpl): MyPageRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindNoticeRepository(impl: NoticeRepositoryImpl): NoticeRepository
 
     @Binds
     @Singleton

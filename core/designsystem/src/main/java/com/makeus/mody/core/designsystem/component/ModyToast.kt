@@ -7,6 +7,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -28,6 +29,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -39,7 +41,7 @@ import com.makeus.mody.core.designsystem.icon.ModyIcons
 import com.makeus.mody.core.designsystem.theme.ModyTheme
 import kotlinx.coroutines.delay
 
-/** 토스트 종류. [Success] 는 브랜드 노랑 체크를 붙인다. */
+/** 토스트 종류. 지금은 모양이 같다(앱 아이콘) — 성공·안내를 나눌 시안이 오면 여기서 갈린다. */
 enum class ModyToastType { Info, Success }
 
 /** 떠 있는 토스트 한 건. [id] 로 같은 문구를 연달아 띄워도 매번 새로 뜬다. */
@@ -113,9 +115,10 @@ fun ModyToastHost(state: ModyToastState, modifier: Modifier = Modifier) {
 }
 
 /**
- * 토스트 모양. 진회색(Gray10) 바탕 · radius 12 · 좌우 16 위아래 12, 흰 C1 글자.
- * 그림자는 두지 않는다 — 진한 바탕이라 흰 화면에서 충분히 보이고, 그림자가 퍼지면 바깥에 어두운 덩어리가 생긴다.
- * 성공이면 앞에 노랑 체크(ic_check_fill, 20).
+ * 토스트 모양 — 앱 알림 배너처럼 앱 아이콘을 앞에 둔다.
+ * 흰 바탕 · Gray1 테두리 · 옅은 그림자 · radius 12 · 좌 12 우 16 위아래 10, 앱 아이콘(ic_logo) 24 → 10 → Gray10 C1.
+ * 어두운 바탕이면 검정 앱 아이콘이 묻혀 흰 바탕으로 둔다.
+ * [type] 은 지금 모양을 바꾸지 않는다(성공·안내 모두 앱 아이콘) — 시안이 갈리면 여기서 나눈다.
  */
 @Composable
 fun ModyToast(message: String, type: ModyToastType, modifier: Modifier = Modifier) {
@@ -123,25 +126,25 @@ fun ModyToast(message: String, type: ModyToastType, modifier: Modifier = Modifie
     Row(
         modifier = modifier
             .widthIn(max = 354.dp)
+            .shadow(elevation = 6.dp, shape = shape)
             .clip(shape)
-            .background(ModyTheme.colors.gray10)
-            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .background(ModyTheme.colors.white)
+            .border(1.dp, ModyTheme.colors.gray01, shape)
+            .padding(start = 12.dp, end = 16.dp, top = 10.dp, bottom = 10.dp)
             // 화면 읽기 도구가 토스트 문구를 읽어주도록.
             .semantics { liveRegion = LiveRegionMode.Polite },
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        if (type == ModyToastType.Success) {
-            Image(
-                painter = painterResource(ModyIcons.CheckFill),
-                contentDescription = null,
-                modifier = Modifier.size(20.dp),
-            )
-        }
+        Image(
+            painter = painterResource(ModyIcons.Logo),
+            contentDescription = null,
+            modifier = Modifier.size(24.dp).clip(RoundedCornerShape(6.dp)),
+        )
         Text(
             text = message,
             style = ModyTheme.typography.c1,
-            color = ModyTheme.colors.white,
+            color = ModyTheme.colors.gray10,
             textAlign = TextAlign.Start,
         )
     }

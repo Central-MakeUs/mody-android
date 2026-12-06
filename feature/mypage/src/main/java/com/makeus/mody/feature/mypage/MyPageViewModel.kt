@@ -29,6 +29,12 @@ class MyPageViewModel @Inject constructor(
     private val unreadNotificationStore: UnreadNotificationStore,
 ) : BaseViewModel<MyPageState, MyPageIntent>(MyPageState()) {
 
+    /**
+     * 체중을 바꾼 횟수. 요약 조회가 시작된 뒤 체중 기록·목표 변경이 끝나면, 늦게 도착한 조회 결과가
+     * 방금 바꾼 값을 옛 값으로 덮지 않게 그 결과의 체중은 버린다.
+     */
+    private var weightVersion = 0
+
     init {
         load()
         // 상단바 알림 뱃지 — 값은 앱 전역 단일 소스(다른 탭·푸시 수신과 표시가 어긋나지 않게).
@@ -103,6 +109,7 @@ class MyPageViewModel @Inject constructor(
         setState { copy(isUpdatingTargetWeight = true, actionError = null) }
         try {
             myPageRepository.updateTargetWeight(targetWeightKg)
+            weightVersion++
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -140,6 +147,7 @@ class MyPageViewModel @Inject constructor(
         setState { copy(isRecordingWeight = true, actionError = null) }
         try {
             myPageRepository.recordWeight(recordedOn, weightKg)
+            weightVersion++
             // 저장 성공 → 요약 갱신(실패해도 기존 값 유지). 시트 닫기.
             val w = weightSummaryOrNull()
             setState { copy(weight = w ?: weight, isRecordingWeight = false, showWeightSheet = false) }
@@ -171,6 +179,7 @@ class MyPageViewModel @Inject constructor(
 
     private fun load() = viewModelScope.launch {
         setState { copy(isLoading = true) }
+        val versionAtStart = weightVersion
         // async 를 launch 의 직접 자식으로 두고 예외가 나면 try/catch 를 우회해
         // 부모 Job 으로 전파되어 크래시난다(예: 토큰 만료 시 getProfile 401).
         // 각 호출을 개별적으로 잡아 null 로 흡수한 뒤 supervisorScope 로 병렬 실행한다.
@@ -187,7 +196,8 @@ class MyPageViewModel @Inject constructor(
                 nickname = p?.nickname ?: nickname,
                 profileImageUrl = if (p != null) p.profileImageUrl else profileImageUrl,
                 daysTogether = p?.daysTogether ?: daysTogether,
-                weight = w ?: weight,
+                // 조회 중에 체중을 바꿨으면 이 결과는 옛 값이다.
+                weight = if (weightVersion == versionAtStart) w ?: weight else weight,
                 isProfileLoaded = isProfileLoaded || p != null,
                 isWeightLoaded = isWeightLoaded || w != null,
                 isLoading = false,

@@ -11,13 +11,20 @@ data class NoticeListState(
     val isInitialLoaded: Boolean = false,
     val isLoading: Boolean = false,
     val error: ErrorAlert? = null,
+    val failedInitial: Boolean = false,
 ) : UiState {
-    val isEmpty: Boolean get() = isInitialLoaded && notices.isEmpty() && error == null
+    val isEmpty: Boolean get() = isInitialLoaded && notices.isEmpty() && !loadFailed
+
+    /** 첫 목록 조회 실패(다이얼로그를 닫은 뒤에도 다시 시도할 수 있게 남긴다). */
+    val loadFailed: Boolean get() = isInitialLoaded && notices.isEmpty() && failedInitial
 }
 
 sealed class NoticeListIntent : UiIntent {
     data object BackClicked : NoticeListIntent()
     data object LoadMore : NoticeListIntent()
+
+    /** 첫 목록을 못 받았을 때 "다시 시도". */
+    data object Retry : NoticeListIntent()
     data class NoticeClicked(val noticeId: Long) : NoticeListIntent()
     data object ErrorShown : NoticeListIntent()
 }

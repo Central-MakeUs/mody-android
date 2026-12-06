@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -21,6 +20,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -120,16 +120,18 @@ fun TargetWeightSheet(
     onConfirm: (targetWeightKg: Double) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var text by remember { mutableStateOf(initialWeightKg?.let(::formatTargetKg).orEmpty()) }
+    // 회전 등으로 다시 만들어져도 쓰던 값이 남게(시트는 VM 상태로 열려 있다).
+    var text by rememberSaveable { mutableStateOf(initialWeightKg?.let(::formatTargetKg).orEmpty()) }
     val parsed = remember(text) { parseTargetKg(text) }
     // 빈 칸은 아직 안 쓴 것 — 경고는 쓴 값이 틀렸을 때만.
     val invalid = text.isNotEmpty() && parsed == null
 
-    ModyBottomSheet(onDismissRequest = onDismiss, skipPartiallyExpanded = true) {
+    // 저장 중에 닫으면 실패했을 때 쓴 값이 사라진다 — 끝날 때까지 닫지 않는다.
+    // 키보드 여백은 ModyBottomSheet(기본 insets)가 맡는다.
+    ModyBottomSheet(onDismissRequest = { if (!isSaving) onDismiss() }, skipPartiallyExpanded = true) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .imePadding()
                 .padding(horizontal = 24.dp)
                 .padding(bottom = 16.dp),
         ) {
@@ -168,11 +170,12 @@ private fun TargetWeightField(value: String, invalid: Boolean, onValueChange: (S
         ModyTextField(
             value = value,
             // 형식에 안 맞는 글자는 아예 안 받는다(소수점 둘, 셋째 자리 등).
-            onValueChange = { if (TARGET_INPUT_REGEX.matches(it)) onValueChange(it) },
+            // 소수점을 쉼표로 내는 키보드(로케일)가 있어 점으로 바꾼다 — 그냥 버리면 "20,5" 가 205 가 된다.
+            onValueChange = { raw -> raw.replace(',', '.').let { if (TARGET_INPUT_REGEX.matches(it)) onValueChange(it) } },
             placeholder = "55.5",
             interactionSource = interactionSource,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-            inputFilter = { raw -> raw.filter { it.isDigit() || it == '.' } },
+            inputFilter = { raw -> raw.replace(',', '.').filter { it.isDigit() || it == '.' } },
             alertIcon = if (invalid) R.drawable.ic_alert_filled else null,
             modifier = Modifier.weight(1f),
         )

@@ -48,12 +48,6 @@ data class MyPageFeedbackRequest(
     val content: String,
 )
 
-/** PATCH /api/v1/mypage/target-weight 응답. */
-@Serializable
-data class MyPageTargetWeightResponse(
-    val targetWeightKg: Double? = null,
-)
-
 /** POST /api/v1/mypage/weights 응답. */
 @Serializable
 data class MyPageWeightCreateResponse(

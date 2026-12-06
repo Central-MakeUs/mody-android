@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
@@ -47,6 +46,8 @@ import com.makeus.mody.core.model.FeedbackType
  * - 버튼: 글이 없으면 비활성(Gray2·Gray5), 있으면 Main
  *
  * 글자 수: 시안엔 없지만 서버가 1000자를 넘으면 거절해서, 입력을 1000자에서 막고 남은 양을 보여준다.
+ * 이모지가 반으로 잘리지 않게 UTF-16 단위가 아니라 글자(코드 포인트) 단위로 센다.
+ * 키보드 여백은 ModyBottomSheet(기본 insets)가 맡는다.
  */
 @Composable
 fun FeedbackSheet(
@@ -56,13 +57,14 @@ fun FeedbackSheet(
 ) {
     var type by rememberSaveable { mutableStateOf(FeedbackType.IMPROVEMENT) }
     var content by rememberSaveable { mutableStateOf("") }
-    ModyBottomSheet(onDismissRequest = onDismiss, skipPartiallyExpanded = true) {
+    // 보내는 중에 닫으면 실패했을 때 쓴 글이 사라진다 — 끝날 때까지 닫지 않는다.
+    ModyBottomSheet(onDismissRequest = { if (!isSending) onDismiss() }, skipPartiallyExpanded = true) {
         FeedbackSheetContent(
             type = type,
             content = content,
             isSending = isSending,
             onTypeChange = { type = it },
-            onContentChange = { content = it.take(FeedbackType.MAX_CONTENT_LENGTH) },
+            onContentChange = { content = it.takeCodePoints(FeedbackType.MAX_CONTENT_LENGTH) },
             onSubmit = { onSubmit(type, content) },
         )
     }
@@ -80,7 +82,6 @@ private fun FeedbackSheetContent(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .imePadding()
             .padding(horizontal = 24.dp)
             .padding(bottom = 16.dp),
     ) {
@@ -176,7 +177,7 @@ private fun FeedbackInput(value: String, onValueChange: (String) -> Unit) {
         }
         Spacer(modifier = Modifier.height(6.dp))
         Text(
-            text = "${value.length}/${FeedbackType.MAX_CONTENT_LENGTH}",
+            text = "${value.codePointCount(0, value.length)}/${FeedbackType.MAX_CONTENT_LENGTH}",
             style = ModyTheme.typography.c2,
             color = ModyTheme.colors.gray05,
             textAlign = TextAlign.End,
@@ -198,4 +199,10 @@ private fun FeedbackSheetContentPreview() {
             onSubmit = {},
         )
     }
+}
+
+/** 앞에서부터 [max] 글자(코드 포인트)만 남긴다. 이모지(서로게이트 쌍)를 반으로 자르지 않는다. */
+private fun String.takeCodePoints(max: Int): String {
+    if (codePointCount(0, length) <= max) return this
+    return substring(0, offsetByCodePoints(0, max))
 }

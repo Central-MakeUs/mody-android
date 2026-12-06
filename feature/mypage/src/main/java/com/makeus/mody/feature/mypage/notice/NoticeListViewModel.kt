@@ -31,6 +31,7 @@ class NoticeListViewModel @Inject constructor(
         when (intent) {
             is NoticeListIntent.BackClicked -> navigationHelper.navigate(NavigationEvent.Up)
             is NoticeListIntent.LoadMore -> load(initial = false)
+            is NoticeListIntent.Retry -> load(initial = true)
             is NoticeListIntent.NoticeClicked ->
                 navigationHelper.navigate(NavigationEvent.To(MyPageGraph.NoticeDetailRoute(intent.noticeId)))
             is NoticeListIntent.ErrorShown -> setState { copy(error = null) }
@@ -52,6 +53,7 @@ class NoticeListViewModel @Inject constructor(
                         notices = if (initial) page.notices else (notices + page.notices).distinctBy { it.noticeId },
                         isLoading = false,
                         isInitialLoaded = true,
+                        failedInitial = false,
                     )
                 }
             } catch (e: CancellationException) {
@@ -59,7 +61,12 @@ class NoticeListViewModel @Inject constructor(
             } catch (e: Exception) {
                 // 다음 페이지 실패는 다시 스크롤하면 재시도된다. 알림은 띄워 "끝까지 봤다"로 오해하지 않게.
                 setState {
-                    copy(isLoading = false, isInitialLoaded = true, error = e.toErrorAlert("공지사항을 불러오지 못했어요"))
+                    copy(
+                        isLoading = false,
+                        isInitialLoaded = true,
+                        failedInitial = initial,
+                        error = e.toErrorAlert("공지사항을 불러오지 못했어요"),
+                    )
                 }
             }
         }

@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -29,6 +31,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.makeus.mody.core.designsystem.component.ModyBackTopBar
+import com.makeus.mody.core.designsystem.component.ModyButton
+import com.makeus.mody.core.designsystem.component.ModyButtonVariant
 import com.makeus.mody.core.designsystem.component.ModyErrorDialog
 import com.makeus.mody.core.designsystem.component.ModyLoadingScreen
 import com.makeus.mody.core.designsystem.component.ModyScreenScaffold
@@ -56,6 +60,10 @@ private fun NoticeListContent(state: NoticeListState, onIntent: (NoticeListInten
     ) {
         when {
             !state.isInitialLoaded -> ModyLoadingScreen()
+            state.loadFailed -> NoticeLoadFailed(
+                onRetry = { onIntent(NoticeListIntent.Retry) },
+                modifier = Modifier.fillMaxSize(),
+            )
             state.isEmpty -> NoticeEmpty(modifier = Modifier.fillMaxSize())
             else -> NoticeList(
                 notices = state.notices,
@@ -82,7 +90,8 @@ private fun NoticeList(notices: List<Notice>, onLoadMore: () -> Unit, onClick: (
             lastVisible >= info.totalItemsCount - 3
         }
     }
-    LaunchedEffect(shouldLoadMore) {
+    // 페이지가 붙어도 여전히 끝 근처면(짧은 페이지) 다시 불러야 해서 개수도 키로 둔다.
+    LaunchedEffect(shouldLoadMore, notices.size) {
         if (shouldLoadMore) onLoadMore()
     }
     LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
@@ -115,6 +124,25 @@ private fun NoticeRow(notice: Notice, onClick: () -> Unit) {
             )
         }
         Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(ModyTheme.colors.gray01))
+    }
+}
+
+/** 첫 목록 조회 실패. 다이얼로그를 닫아도 빈 화면에 갇히지 않게 다시 시도를 둔다. */
+@Composable
+private fun NoticeLoadFailed(onRetry: () -> Unit, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text(text = "공지사항을 불러오지 못했어요.", style = ModyTheme.typography.b7, color = ModyTheme.colors.gray06)
+        Spacer(modifier = Modifier.height(16.dp))
+        ModyButton(
+            text = "다시 시도",
+            onClick = onRetry,
+            variant = ModyButtonVariant.Gray,
+            modifier = Modifier.width(140.dp),
+        )
     }
 }
 

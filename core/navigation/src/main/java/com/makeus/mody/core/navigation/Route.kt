@@ -116,7 +116,7 @@ sealed interface FeedGraph : Route {
     /**
      * 기록 상세(좌우 슬라이드) + 댓글. 탭한 카드의 groupId/recordId 로 진입.
      * date(ISO): 그날 그룹 전체 기록으로 슬라이드를 구성하기 위한 조회 기준.
-     * 알림 딥링크처럼 날짜를 모르면 null — 상세 API 가 주는 범위(그 기록부터)로 슬라이드를 꾸린다.
+     * 알림 딥링크처럼 날짜를 모르면 null — 그 기록 한 장만 보여준다(넘겨보기 없음).
      */
     @Serializable
     data class RecordDetailRoute(

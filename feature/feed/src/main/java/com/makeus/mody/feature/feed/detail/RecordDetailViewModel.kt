@@ -197,27 +197,26 @@ class RecordDetailViewModel @Inject constructor(
     }
 
     /**
-     * 슬라이드용 기록 리스트. 날짜를 알면 그날 그룹 전체를, 모르면(알림 딥링크) 상세 API 가 주는
-     * 범위(그 기록 + 그보다 최신)를 커서 끝까지 모은다. 상세 응답엔 날짜가 없어 그날 전체는 못 만든다.
+     * 슬라이드용 기록 리스트. 날짜를 알면(피드에서 진입) 그날 그룹 전체를 커서 끝까지 모은다.
+     * 날짜가 없으면(알림 딥링크) 그 기록 한 장만 — 알림은 "그 기록"을 보러 오는 거라 넘겨볼 필요가 없다.
+     * 한 장이면 페이지 표시(점)도 그리지 않는다.
      */
     private suspend fun loadAllRecords(): List<FeedCardUi> {
+        if (date == null) {
+            return feedRepository.getRecordDetail(groupId, route.recordId).records
+                .filter { it.recordId == route.recordId }
+                .map { it.toFeedCardUi() }
+        }
         val result = mutableListOf<FeedCardUi>()
         var cursor: Long? = null
         var hasNext = true
         var guard = 0
         while (hasNext && guard < MAX_DETAIL_PAGES) {
             guard++
-            if (date != null) {
-                val page = feedRepository.getRecords(groupId, date, cursor = cursor)
-                result += page.records.map { it.toFeedCardUi() }
-                cursor = page.nextCursor
-                hasNext = page.hasNext && cursor != null
-            } else {
-                val page = feedRepository.getRecordDetail(groupId, route.recordId, cursor = cursor)
-                result += page.records.map { it.toFeedCardUi() }
-                cursor = page.nextCursor
-                hasNext = page.hasNext && cursor != null
-            }
+            val page = feedRepository.getRecords(groupId, date, cursor = cursor)
+            result += page.records.map { it.toFeedCardUi() }
+            cursor = page.nextCursor
+            hasNext = page.hasNext && cursor != null
         }
         return result.distinctBy { it.id }
     }

@@ -40,7 +40,7 @@ object NotificationLinkParser {
             segments.size == 3 && segments[0] == "groups" && segments[2] == "home" ->
                 segments[1].toLongOrNull()?.let { NotificationDestination.GroupHome(it) }
 
-            // 날짜는 링크에 없어 null — 상세 화면이 상세 API 범위로 슬라이드를 꾸린다.
+            // 날짜는 링크에 없어 null — 상세 화면이 그 기록 한 장만 보여준다.
             segments.size == 4 && segments[0] == "groups" && segments[2] == "records" -> {
                 val groupId = segments[1].toLongOrNull()
                 val recordId = segments[3].toLongOrNull()

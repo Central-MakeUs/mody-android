@@ -11,11 +11,11 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.union
@@ -27,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -37,16 +38,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInWindow
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.makeus.mody.core.designsystem.icon.ModyIcons
 import com.makeus.mody.core.designsystem.theme.ModyTheme
@@ -70,10 +72,16 @@ data class ModyToastData(val message: String, val type: ModyToastType, val id: L
 class ModyToastState {
     var current: ModyToastData? by mutableStateOf(null)
         private set
+
+    /** 마지막으로 띄운 토스트. 사라지는 애니메이션 동안에도 문구를 그리려고 지우지 않는다. */
+    internal var displayed: ModyToastData? by mutableStateOf(null)
+        private set
     private var nextId = 0L
 
     fun show(message: String, type: ModyToastType = ModyToastType.Info) {
-        current = ModyToastData(message = message, type = type, id = nextId++)
+        val data = ModyToastData(message = message, type = type, id = nextId++)
+        displayed = data
+        current = data
     }
 
     internal fun dismiss(id: Long) {
@@ -82,13 +90,15 @@ class ModyToastState {
 
     /**
      * 화면 아래쪽 바(하단 탭 바·댓글 입력바)의 위 끝 — 창 바닥에서 잰 px. 토스트는 이 위에 뜬다.
-     * 여러 화면이 잠깐 겹칠 수 있어(화면 전환 중) 키별로 들고 가장 높은 것을 쓴다.
+     * 여러 화면이 잠깐 겹칠 수 있어(화면 전환 중) 키별로 들고 가장 높은 것을 쓴다 — 전환하는 동안
+     * 토스트가 잠깐 높은 쪽으로 옮겨갈 수 있지만 전환이 끝나면 남은 화면 것으로 돌아온다.
      */
     private val anchors = mutableStateMapOf<Any, Int>()
     internal val anchorPx: Int get() = anchors.values.maxOrNull() ?: 0
 
     internal fun setAnchor(key: Any, px: Int) {
-        anchors[key] = px
+        // 레이아웃마다 불린다 — 같은 값이면 쓰지 않아 읽는 쪽이 매 프레임 갱신되지 않게.
+        if (anchors[key] != px) anchors[key] = px
     }
 
     internal fun clearAnchor(key: Any) {
@@ -103,13 +113,14 @@ class ModyToastState {
 @Composable
 fun Modifier.modyToastAnchor(): Modifier {
     val toast = LocalModyToast.current
-    val view = LocalView.current
     val key = remember { Any() }
-    DisposableEffect(toast, key) {
+    DisposableEffect(toast) {
         onDispose { toast.clearAnchor(key) }
     }
+    // 호스트와 같은 루트 좌표로 잰다(창·뷰 좌표를 섞으면 루트가 창 맨 위가 아닐 때 어긋난다).
     return onGloballyPositioned { coords ->
-        toast.setAnchor(key, (view.height - coords.positionInWindow().y).roundToInt().coerceAtLeast(0))
+        val root = coords.findRootCoordinates()
+        toast.setAnchor(key, (root.size.height - coords.positionInRoot().y).roundToInt().coerceAtLeast(0))
     }
 }
 
@@ -119,8 +130,8 @@ fun Modifier.modyToastAnchor(): Modifier {
  */
 val LocalModyToast = staticCompositionLocalOf { ModyToastState() }
 
-/** 토스트가 떠 있는 시간. */
-private const val TOAST_DURATION_MS = 2_000L
+/** 토스트가 떠 있는 기본 시간. 화면 읽기 도구를 쓰면 시스템 권장값으로 늘린다. */
+private const val TOAST_DURATION_MS = 2_500L
 
 /**
  * 토스트를 그리는 자리. 화면 루트 맨 위에 둔다.
@@ -131,29 +142,36 @@ private const val TOAST_DURATION_MS = 2_000L
 @Composable
 fun ModyToastHost(state: ModyToastState, modifier: Modifier = Modifier) {
     val data = state.current
-    // 사라지는 동안에도 마지막 문구를 그린다(current 는 이미 null).
-    var shown by remember { mutableStateOf<ModyToastData?>(null) }
-    if (data != null) shown = data
+    val accessibilityManager = LocalAccessibilityManager.current
 
     LaunchedEffect(data?.id) {
         if (data == null) return@LaunchedEffect
-        delay(TOAST_DURATION_MS)
+        // TalkBack 등을 켰으면 읽을 시간을 시스템 권장값만큼 준다.
+        val timeout = accessibilityManager?.calculateRecommendedTimeoutMillis(
+            originalTimeoutMillis = TOAST_DURATION_MS,
+            containsIcons = true,
+            containsText = true,
+        ) ?: TOAST_DURATION_MS
+        delay(timeout)
         state.dismiss(data.id)
     }
 
-    val density = LocalDensity.current
-    val anchor = state.anchorPx
+    // 바 유무가 바뀔 때만 다시 그린다. 바 높이 자체는 레이아웃 단계(offset)에서 읽어 키보드 애니메이션 중
+    // 매 프레임 다시 그리지 않는다.
+    val hasAnchor by remember(state) { derivedStateOf { state.anchorPx > 0 } }
     Box(
         modifier = modifier
             .fillMaxSize()
             .then(
-                if (anchor > 0) {
-                    Modifier.padding(bottom = with(density) { anchor.toDp() } + 12.dp)
+                if (hasAnchor) {
+                    Modifier.offset { IntOffset(0, -(state.anchorPx + 12.dp.roundToPx())) }
                 } else {
                     Modifier.windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime)).padding(bottom = 24.dp)
                 },
             )
-            .padding(horizontal = 24.dp),
+            .padding(horizontal = 24.dp)
+            // 계속 있는 자리에 live region 을 둬야 새 문구가 들어올 때 읽어준다.
+            .semantics { liveRegion = LiveRegionMode.Polite },
         contentAlignment = Alignment.BottomCenter,
     ) {
         AnimatedVisibility(
@@ -161,7 +179,7 @@ fun ModyToastHost(state: ModyToastState, modifier: Modifier = Modifier) {
             enter = fadeIn() + slideInVertically { it / 2 },
             exit = fadeOut() + slideOutVertically { it / 2 },
         ) {
-            shown?.let { ModyToast(message = it.message, type = it.type) }
+            state.displayed?.let { ModyToast(message = it.message, type = it.type) }
         }
     }
 }
@@ -182,9 +200,7 @@ fun ModyToast(message: String, type: ModyToastType, modifier: Modifier = Modifie
             .clip(shape)
             .background(ModyTheme.colors.white)
             .border(1.dp, ModyTheme.colors.gray01, shape)
-            .padding(start = 12.dp, end = 16.dp, top = 10.dp, bottom = 10.dp)
-            // 화면 읽기 도구가 토스트 문구를 읽어주도록.
-            .semantics { liveRegion = LiveRegionMode.Polite },
+            .padding(start = 12.dp, end = 16.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {

@@ -78,6 +78,9 @@ class GroupViewModel @Inject constructor(
             is GroupIntent.KakaoShareClicked ->
                 analyticsLogger.log(AnalyticsEvent.GroupShareClick(ShareMethod.KAKAO))
 
+            is GroupIntent.KakaoShareFailed -> setState { copy(shareFailed = true) }
+            is GroupIntent.ShareErrorShown -> setState { copy(shareFailed = false) }
+
             is GroupIntent.ShareDoneClicked -> {
                 // 그룹 생성 완료 → 메인으로. 온보딩/그룹 백스택 제거.
                 analyticsLogger.log(AnalyticsEvent.GroupCreateFinish)

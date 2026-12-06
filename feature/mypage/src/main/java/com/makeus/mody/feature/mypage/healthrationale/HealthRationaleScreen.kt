@@ -18,7 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -50,7 +50,8 @@ fun HealthRationaleScreen(viewModel: HealthRationaleViewModel = hiltViewModel())
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     // 링크 열기는 화면이 하는 플랫폼 호출이라 실패도 화면에서 받는다.
-    var openFailed by remember { mutableStateOf(false) }
+    // 회전 등으로 화면이 다시 만들어져도 떠 있던 실패 다이얼로그가 사라지지 않게.
+    var openFailed by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(state.privacyPolicyRequest) {
         val url = state.privacyPolicyRequest ?: return@LaunchedEffect

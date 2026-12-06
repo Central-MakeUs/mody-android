@@ -24,6 +24,10 @@ sealed class GroupIntent : UiIntent {
     // 친구 초대 (카카오 공유 실행은 Context 필요 → Screen 에서 직접 처리, 여기선 로그만)
     data object CopyCodeClicked : GroupIntent()
     data object KakaoShareClicked : GroupIntent()
+
+    // 카카오 공유 실패(SDK 콜백) → 다이얼로그 / 다이얼로그 확인
+    data object KakaoShareFailed : GroupIntent()
+    data object ShareErrorShown : GroupIntent()
     data object ShareDoneClicked : GroupIntent()
 
     // 뒤로가기

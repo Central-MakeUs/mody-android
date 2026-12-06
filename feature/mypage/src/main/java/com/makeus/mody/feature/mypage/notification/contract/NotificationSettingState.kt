@@ -29,6 +29,12 @@ data class NotificationSettingState(
      * (서버 PATCH 가 전체 교체라 항상 토글 3개를 함께 보내기 때문).
      */
     val isLoaded: Boolean = false,
-    /** 조회·저장 실패. 다이얼로그로 알리고 확인 시 소비. */
-    val error: ErrorAlert? = null,
-) : UiState
+    /**
+     * 조회·저장 실패 대기열. 토글·시간 저장이 거의 동시에 실패하면 하나가 덮여 사라지지 않게 차례로 보여준다.
+     * 화면은 [error](맨 앞)만 띄우고, 확인하면 다음 것이 뜬다.
+     */
+    val errors: List<ErrorAlert> = emptyList(),
+) : UiState {
+    /** 지금 띄울 실패(대기열 맨 앞). */
+    val error: ErrorAlert? get() = errors.firstOrNull()
+}

@@ -14,9 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -40,13 +38,12 @@ fun GroupShareScreen(viewModel: GroupViewModel) {
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
 
-    // 카카오 공유는 화면이 띄우는 SDK 호출이라 실패도 화면에서 받는다. 사용자가 누른 동작의 실패라 다이얼로그.
-    var shareFailed by remember { mutableStateOf(false) }
-    if (shareFailed) {
+    // 카카오 공유 실패는 VM 상태로 — 콜백이 늦게 와도(화면 재생성 후) 다이얼로그가 사라지지 않는다.
+    if (state.shareFailed) {
         ModyErrorDialog(
             title = "공유에 실패했어요",
             message = "카카오톡이 설치돼 있는지 확인하고 다시 시도해주세요.\n코드를 복사해 직접 보내도 돼요.",
-            onDismiss = { shareFailed = false },
+            onDismiss = { viewModel.onIntent(GroupIntent.ShareErrorShown) },
         )
     }
 
@@ -71,7 +68,9 @@ fun GroupShareScreen(viewModel: GroupViewModel) {
                 // 카카오 공유는 Context 필요한 플랫폼 side-effect → clipboard 처럼 Screen 에서 처리.
                 state.inviteCode?.let { code ->
                     viewModel.onIntent(GroupIntent.KakaoShareClicked)
-                    KakaoInviteSharer.share(context, code, state.groupName) { shareFailed = true }
+                    KakaoInviteSharer.share(context, code, state.groupName) {
+                        viewModel.onIntent(GroupIntent.KakaoShareFailed)
+                    }
                 }
             },
             variant = ModyButtonVariant.Dark,

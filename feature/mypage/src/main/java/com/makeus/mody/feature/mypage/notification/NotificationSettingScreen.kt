@@ -6,7 +6,6 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.provider.Settings
-import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -36,6 +35,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.makeus.mody.core.designsystem.component.MealExerciseSchedule
 import com.makeus.mody.core.designsystem.component.ModyBackTopBar
+import com.makeus.mody.core.designsystem.component.ModyErrorDialog
 import com.makeus.mody.core.designsystem.component.ModyScreenScaffold
 import com.makeus.mody.core.designsystem.component.ModySwitch
 import com.makeus.mody.core.designsystem.theme.ModyTheme
@@ -47,11 +47,13 @@ fun NotificationSettingScreen(viewModel: NotificationSettingViewModel = hiltView
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
-    LaunchedEffect(state.error) {
-        state.error?.let {
-            Toast.makeText(context, it, Toast.LENGTH_SHORT).show()
-            viewModel.onIntent(NotificationSettingIntent.ErrorShown)
-        }
+    // 조회·저장 실패는 다이얼로그 — 저장 실패를 놓치면 알림이 켜진 줄 안다.
+    state.error?.let { error ->
+        ModyErrorDialog(
+            title = error.title,
+            message = error.message,
+            onDismiss = { viewModel.onIntent(NotificationSettingIntent.ErrorShown) },
+        )
     }
 
     // 알림 토글을 켤 때 OS 알림 권한(POST_NOTIFICATIONS, 13+)이 없으면 한 번 더 요청한다.

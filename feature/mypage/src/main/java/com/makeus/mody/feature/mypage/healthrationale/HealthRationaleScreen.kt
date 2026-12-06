@@ -2,7 +2,6 @@ package com.makeus.mody.feature.mypage.healthrationale
 
 import android.content.Intent
 import android.net.Uri
-import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,6 +17,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
@@ -28,6 +30,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.makeus.mody.core.designsystem.component.ModyBackTopBar
 import com.makeus.mody.core.designsystem.component.ModyButton
 import com.makeus.mody.core.designsystem.component.ModyButtonVariant
+import com.makeus.mody.core.designsystem.component.ModyErrorDialog
 import com.makeus.mody.core.designsystem.component.ModyScreenScaffold
 import com.makeus.mody.core.designsystem.theme.ModyTheme
 import com.makeus.mody.feature.mypage.healthrationale.contract.HealthRationaleIntent
@@ -46,6 +49,8 @@ import com.makeus.mody.feature.mypage.healthrationale.contract.HealthRationaleSt
 fun HealthRationaleScreen(viewModel: HealthRationaleViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    // 링크 열기는 화면이 하는 플랫폼 호출이라 실패도 화면에서 받는다.
+    var openFailed by remember { mutableStateOf(false) }
 
     LaunchedEffect(state.privacyPolicyRequest) {
         val url = state.privacyPolicyRequest ?: return@LaunchedEffect
@@ -53,13 +58,19 @@ fun HealthRationaleScreen(viewModel: HealthRationaleViewModel = hiltViewModel())
         val opened = runCatching {
             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
         }.isSuccess
-        if (!opened) {
-            Toast.makeText(context, "개인정보처리방침을 열 수 없어요.", Toast.LENGTH_SHORT).show()
-        }
+        if (!opened) openFailed = true
         viewModel.onIntent(HealthRationaleIntent.PrivacyPolicyLaunched)
     }
 
     HealthRationaleContent(state = state, onIntent = viewModel::onIntent)
+
+    if (openFailed) {
+        ModyErrorDialog(
+            title = "개인정보처리방침을 열 수 없어요",
+            message = "인터넷 브라우저 앱이 있는지 확인해주세요.",
+            onDismiss = { openFailed = false },
+        )
+    }
 }
 
 @Composable

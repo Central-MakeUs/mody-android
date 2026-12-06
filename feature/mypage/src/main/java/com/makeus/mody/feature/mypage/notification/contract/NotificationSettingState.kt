@@ -2,6 +2,7 @@ package com.makeus.mody.feature.mypage.notification.contract
 
 import com.makeus.mody.core.commonui.base.UiState
 import com.makeus.mody.core.domain.feature.CommentFeature
+import com.makeus.mody.core.model.error.ErrorAlert
 
 data class NotificationSettingState(
     /** 식사 및 운동 알림(끄면 식사/운동 스케줄 편집 숨김). */
@@ -28,5 +29,6 @@ data class NotificationSettingState(
      * (서버 PATCH 가 전체 교체라 항상 토글 3개를 함께 보내기 때문).
      */
     val isLoaded: Boolean = false,
-    val error: String? = null,
+    /** 조회·저장 실패. 다이얼로그로 알리고 확인 시 소비. */
+    val error: ErrorAlert? = null,
 ) : UiState

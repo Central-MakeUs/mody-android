@@ -169,7 +169,7 @@ private fun TargetWeightField(value: String, invalid: Boolean, onValueChange: (S
             value = value,
             // 형식에 안 맞는 글자는 아예 안 받는다(소수점 둘, 셋째 자리 등).
             onValueChange = { if (TARGET_INPUT_REGEX.matches(it)) onValueChange(it) },
-            placeholder = "예) 55.5",
+            placeholder = "55.5",
             interactionSource = interactionSource,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             inputFilter = { raw -> raw.filter { it.isDigit() || it == '.' } },

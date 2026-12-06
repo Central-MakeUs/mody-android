@@ -46,7 +46,8 @@ class RecordDetailViewModel @Inject constructor(
 
     private val route = savedStateHandle.toRoute<FeedGraph.RecordDetailRoute>()
     private val groupId = route.groupId
-    private val date = LocalDate.parse(route.date)
+    /** null 이면 날짜를 모르는 진입(알림 딥링크). */
+    private val date: LocalDate? = route.date?.let(LocalDate::parse)
 
     /** 진행 중인 댓글 조회. 페이지를 빠르게 넘기면 이전 조회를 취소한다. */
     private var commentsJob: Job? = null
@@ -195,8 +196,17 @@ class RecordDetailViewModel @Inject constructor(
             }
     }
 
-    /** 그날 그룹 전체 기록을 커서 끝까지 모아 슬라이드용 리스트로 변환. */
+    /**
+     * 슬라이드용 기록 리스트. 날짜를 알면(피드에서 진입) 그날 그룹 전체를 커서 끝까지 모은다.
+     * 날짜가 없으면(알림 딥링크) 그 기록 한 장만 — 알림은 "그 기록"을 보러 오는 거라 넘겨볼 필요가 없다.
+     * 한 장이면 페이지 표시(점)도 그리지 않는다.
+     */
     private suspend fun loadAllRecords(): List<FeedCardUi> {
+        if (date == null) {
+            return feedRepository.getRecordDetail(groupId, route.recordId).records
+                .filter { it.recordId == route.recordId }
+                .map { it.toFeedCardUi() }
+        }
         val result = mutableListOf<FeedCardUi>()
         var cursor: Long? = null
         var hasNext = true

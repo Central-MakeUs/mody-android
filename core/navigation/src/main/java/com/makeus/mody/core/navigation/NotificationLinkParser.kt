@@ -18,7 +18,8 @@ sealed interface NotificationDestination {
  *  - /records/exercise, /records/exercise/new → 운동 기록 입력
  *  - /records/meal, /records/meal/new         → 식사 기록 입력
  *  - /groups/{groupId}/home                   → 해당 그룹 홈(버디 참여/어디가셨나요/콕 찌르기)
- * 미지원(예: /records/{recordId} 댓글 상세, 챌린지)·파싱 실패는 null → 호출부에서 무시.
+ *  - /groups/{groupId}/records/{recordId}     → 기록 상세(댓글). 댓글 알림·버디 식사/운동 기록 알림
+ * 미지원(예: groupId 없는 옛 댓글 링크 /records/{recordId}, 챌린지)·파싱 실패는 null → 호출부에서 무시.
  */
 object NotificationLinkParser {
     fun parse(link: String?): NotificationDestination? {
@@ -38,6 +39,17 @@ object NotificationLinkParser {
 
             segments.size == 3 && segments[0] == "groups" && segments[2] == "home" ->
                 segments[1].toLongOrNull()?.let { NotificationDestination.GroupHome(it) }
+
+            // 날짜는 링크에 없어 null — 상세 화면이 그 기록 한 장만 보여준다.
+            segments.size == 4 && segments[0] == "groups" && segments[2] == "records" -> {
+                val groupId = segments[1].toLongOrNull()
+                val recordId = segments[3].toLongOrNull()
+                if (groupId != null && recordId != null) {
+                    NotificationDestination.Screen(FeedGraph.RecordDetailRoute(groupId = groupId, recordId = recordId))
+                } else {
+                    null
+                }
+            }
 
             else -> null
         }

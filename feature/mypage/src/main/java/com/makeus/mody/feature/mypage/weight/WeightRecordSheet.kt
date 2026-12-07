@@ -20,6 +20,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -89,6 +90,105 @@ fun WeightRecordSheet(
                 enabled = parsed != null && !isSaving,
             )
         }
+    }
+}
+
+/** 목표 체중 허용 범위(서버 검증과 같다, kg). */
+private const val TARGET_MIN_KG = 20.0
+private const val TARGET_MAX_KG = 300.0
+
+/** 숫자 + 소수점 하나 + 소수 둘째 자리까지("55", "55.", "55.5", "55.55"). */
+private val TARGET_INPUT_REGEX = Regex("""\d{0,3}(\.\d{0,2})?""")
+
+/** 입력 문자열 → kg. 범위(20~300) 밖이거나 숫자가 아니면 null. */
+private fun parseTargetKg(text: String): Double? =
+    text.toDoubleOrNull()?.takeIf { it in TARGET_MIN_KG..TARGET_MAX_KG }
+
+/** 56.0 → "56", 55.5 → "55.5". 입력칸 초깃값용. */
+private fun formatTargetKg(kg: Double): String =
+    if (kg % 1.0 == 0.0) kg.toInt().toString() else kg.toString()
+
+/**
+ * 목표 체중 변경 바텀시트. 시안에 이 시트가 없어 체중 기록 시트의 입력칸 모양으로 둔다
+ * (라벨 "목표 체중", 버튼 "변경 완료"). 서버가 소수 둘째 자리까지 받아 휠 대신 직접 입력이다.
+ * @param initialWeightKg 입력칸 초깃값(지금 목표 체중). 없으면 빈 칸.
+ */
+@Composable
+fun TargetWeightSheet(
+    initialWeightKg: Double?,
+    isSaving: Boolean,
+    onConfirm: (targetWeightKg: Double) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    // 회전 등으로 다시 만들어져도 쓰던 값이 남게(시트는 VM 상태로 열려 있다).
+    var text by rememberSaveable { mutableStateOf(initialWeightKg?.let(::formatTargetKg).orEmpty()) }
+    val parsed = remember(text) { parseTargetKg(text) }
+    // 빈 칸은 아직 안 쓴 것 — 경고는 쓴 값이 틀렸을 때만.
+    val invalid = text.isNotEmpty() && parsed == null
+
+    // 저장 중에 닫으면 실패했을 때 쓴 값이 사라진다 — 끝날 때까지 닫지 않는다.
+    // 키보드 여백은 ModyBottomSheet(기본 insets)가 맡는다.
+    ModyBottomSheet(onDismissRequest = { if (!isSaving) onDismiss() }, skipPartiallyExpanded = true) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp)
+                .padding(bottom = 16.dp),
+        ) {
+            FieldLabel("목표 체중")
+            TargetWeightField(value = text, invalid = invalid, onValueChange = { text = it })
+
+            Spacer(modifier = Modifier.height(24.dp))
+            ModyButton(
+                text = "변경 완료",
+                onClick = { parsed?.let(onConfirm) },
+                variant = ModyButtonVariant.Primary,
+                enabled = parsed != null && !isSaving,
+            )
+        }
+    }
+}
+
+/** 날짜 칸과 같은 입력칸(높이 52, radius 12, 포커스 Main · 오류 빨강) + 오른쪽 "kg". */
+@Composable
+private fun TargetWeightField(value: String, invalid: Boolean, onValueChange: (String) -> Unit) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val focused by interactionSource.collectIsFocusedAsState()
+    val borderColor = when {
+        invalid -> ModyTheme.colors.error
+        focused -> ModyTheme.colors.primary100
+        else -> ModyTheme.colors.gray02
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(52.dp)
+            .border(1.dp, borderColor, RoundedCornerShape(12.dp))
+            .padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ModyTextField(
+            value = value,
+            // 형식에 안 맞는 글자는 아예 안 받는다(소수점 둘, 셋째 자리 등).
+            // 소수점을 쉼표로 내는 키보드(로케일)가 있어 점으로 바꾼다 — 그냥 버리면 "20,5" 가 205 가 된다.
+            onValueChange = { raw -> raw.replace(',', '.').let { if (TARGET_INPUT_REGEX.matches(it)) onValueChange(it) } },
+            placeholder = "55.5",
+            interactionSource = interactionSource,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            inputFilter = { raw -> raw.replace(',', '.').filter { it.isDigit() || it == '.' } },
+            alertIcon = if (invalid) R.drawable.ic_alert_filled else null,
+            modifier = Modifier.weight(1f),
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        KgUnit()
+    }
+    if (invalid) {
+        Spacer(modifier = Modifier.height(9.dp))
+        Text(
+            text = "20~300kg 사이로 입력해주세요",
+            style = ModyTheme.typography.c1,
+            color = ModyTheme.colors.error,
+        )
     }
 }
 

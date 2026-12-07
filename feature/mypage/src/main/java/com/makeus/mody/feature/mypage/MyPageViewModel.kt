@@ -3,7 +3,9 @@ package com.makeus.mody.feature.mypage
 import androidx.lifecycle.viewModelScope
 import com.makeus.mody.core.commonui.base.BaseViewModel
 import com.makeus.mody.core.domain.notification.UnreadNotificationStore
+import com.makeus.mody.core.model.FeedbackType
 import com.makeus.mody.core.model.HealthAvailability
+import com.makeus.mody.core.model.error.toErrorAlert
 import com.makeus.mody.core.domain.repository.HealthRepository
 import com.makeus.mody.core.domain.repository.MyPageRepository
 import com.makeus.mody.core.navigation.MyPageGraph
@@ -26,6 +28,12 @@ class MyPageViewModel @Inject constructor(
     private val navigationHelper: NavigationHelper,
     private val unreadNotificationStore: UnreadNotificationStore,
 ) : BaseViewModel<MyPageState, MyPageIntent>(MyPageState()) {
+
+    /**
+     * 체중을 바꾼 횟수. 요약 조회가 시작된 뒤 체중 기록·목표 변경이 끝나면, 늦게 도착한 조회 결과가
+     * 방금 바꾼 값을 옛 값으로 덮지 않게 그 결과의 체중은 버린다.
+     */
+    private var weightVersion = 0
 
     init {
         load()
@@ -62,7 +70,7 @@ class MyPageViewModel @Inject constructor(
             is MyPageIntent.WeightRecordClicked -> setState { copy(showWeightSheet = true) }
             is MyPageIntent.WeightRecordDismissed -> setState { copy(showWeightSheet = false) }
             is MyPageIntent.WeightRecordSubmitted -> recordWeight(intent.recordedOn, intent.weightKg)
-            is MyPageIntent.WeightErrorShown -> setState { copy(weightError = null) }
+            is MyPageIntent.ActionErrorShown -> setState { copy(actionError = null) }
 
             // Health Connect 가 깔려 있으면 설정 화면에서 어디를 눌러야 할지 몰라 이탈해서,
             // 3단계 안내를 먼저 보여준다(가이드 화면이 설정 진입까지 책임진다).
@@ -80,22 +88,74 @@ class MyPageViewModel @Inject constructor(
             }
 
             is MyPageIntent.HealthSettingsLaunched -> setState { copy(healthSettingsRequest = null) }
+
+            is MyPageIntent.TargetWeightClicked -> setState { copy(showTargetWeightSheet = true) }
+            is MyPageIntent.TargetWeightDismissed -> setState { copy(showTargetWeightSheet = false) }
+            is MyPageIntent.TargetWeightSubmitted -> updateTargetWeight(intent.targetWeightKg)
+
+            is MyPageIntent.NoticeClicked ->
+                navigationHelper.navigate(NavigationEvent.To(MyPageGraph.NoticeListRoute))
+
+            is MyPageIntent.FeedbackClicked -> setState { copy(showFeedbackSheet = true) }
+            is MyPageIntent.FeedbackDismissed -> setState { copy(showFeedbackSheet = false) }
+            is MyPageIntent.FeedbackSubmitted -> sendFeedback(intent.type, intent.content)
+            is MyPageIntent.FeedbackNoticeShown -> setState { copy(feedbackNotice = null) }
+        }
+    }
+
+    /** 목표 체중만 변경. 성공하면 요약을 다시 받아 카드에 반영하고 시트를 닫는다. */
+    private fun updateTargetWeight(targetWeightKg: Double) = viewModelScope.launch {
+        if (currentState.isUpdatingTargetWeight) return@launch
+        setState { copy(isUpdatingTargetWeight = true, actionError = null) }
+        try {
+            myPageRepository.updateTargetWeight(targetWeightKg)
+            weightVersion++
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // 시트는 유지해 입력값 그대로 다시 시도할 수 있게. 범위 오류(MEMBER306) 등 서버 문구를 그대로 보여준다.
+            setState { copy(isUpdatingTargetWeight = false, actionError = e.toErrorAlert("목표 체중을 저장하지 못했어요")) }
+            return@launch
+        }
+        // 변경은 이미 성공 — 요약 재조회가 실패해도 목표 칸만은 고른 값으로 맞춘다.
+        val w = weightSummaryOrNull()
+        setState {
+            copy(
+                weight = w ?: weight?.copy(targetKg = targetWeightKg),
+                isUpdatingTargetWeight = false,
+                showTargetWeightSheet = false,
+            )
+        }
+    }
+
+    /** 의견 전송. 성공하면 시트를 닫고, 실패하면 쓴 내용을 지키도록 시트를 유지한다. */
+    private fun sendFeedback(type: FeedbackType, content: String) = viewModelScope.launch {
+        if (currentState.isSendingFeedback) return@launch
+        setState { copy(isSendingFeedback = true) }
+        try {
+            myPageRepository.sendFeedback(type, content)
+            setState { copy(isSendingFeedback = false, showFeedbackSheet = false, feedbackNotice = "소중한 의견 감사해요!") }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            setState { copy(isSendingFeedback = false, actionError = e.toErrorAlert("의견을 보내지 못했어요")) }
         }
     }
 
     private fun recordWeight(recordedOn: String, weightKg: Double) = viewModelScope.launch {
         if (currentState.isRecordingWeight) return@launch
-        setState { copy(isRecordingWeight = true, weightError = null) }
+        setState { copy(isRecordingWeight = true, actionError = null) }
         try {
             myPageRepository.recordWeight(recordedOn, weightKg)
+            weightVersion++
             // 저장 성공 → 요약 갱신(실패해도 기존 값 유지). 시트 닫기.
             val w = weightSummaryOrNull()
             setState { copy(weight = w ?: weight, isRecordingWeight = false, showWeightSheet = false) }
         } catch (e: CancellationException) {
             throw e
-        } catch (_: Exception) {
-            // 저장 실패 → 시트 유지 + 에러 노출(입력값 보존, 재시도 가능).
-            setState { copy(isRecordingWeight = false, weightError = "저장에 실패했어요. 다시 시도해주세요.") }
+        } catch (e: Exception) {
+            // 저장 실패 → 시트 유지 + 다이얼로그(입력값 보존, 재시도 가능).
+            setState { copy(isRecordingWeight = false, actionError = e.toErrorAlert("체중을 저장하지 못했어요")) }
         }
     }
 
@@ -119,6 +179,7 @@ class MyPageViewModel @Inject constructor(
 
     private fun load() = viewModelScope.launch {
         setState { copy(isLoading = true) }
+        val versionAtStart = weightVersion
         // async 를 launch 의 직접 자식으로 두고 예외가 나면 try/catch 를 우회해
         // 부모 Job 으로 전파되어 크래시난다(예: 토큰 만료 시 getProfile 401).
         // 각 호출을 개별적으로 잡아 null 로 흡수한 뒤 supervisorScope 로 병렬 실행한다.
@@ -135,7 +196,8 @@ class MyPageViewModel @Inject constructor(
                 nickname = p?.nickname ?: nickname,
                 profileImageUrl = if (p != null) p.profileImageUrl else profileImageUrl,
                 daysTogether = p?.daysTogether ?: daysTogether,
-                weight = w ?: weight,
+                // 조회 중에 체중을 바꿨으면 이 결과는 옛 값이다.
+                weight = if (weightVersion == versionAtStart) w ?: weight else weight,
                 isProfileLoaded = isProfileLoaded || p != null,
                 isWeightLoaded = isWeightLoaded || w != null,
                 isLoading = false,

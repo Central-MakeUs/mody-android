@@ -32,6 +32,22 @@ data class MyPageWeightCreateRequest(
     val weightKg: Double,
 )
 
+/** PATCH /api/v1/mypage/target-weight — 목표 체중만 변경(체중 기록은 안 남는다). */
+@Serializable
+data class MyPageTargetWeightRequest(
+    /** 목표 체중(kg). 서버 허용 20.0~300.0, 소수 둘째 자리까지. */
+    val targetWeightKg: Double,
+)
+
+/** POST /api/v1/mypage/feedbacks — 모디에게 의견 보내기. */
+@Serializable
+data class MyPageFeedbackRequest(
+    /** IMPROVEMENT / FEATURE_REQUEST / BUG / OTHER. */
+    val feedbackType: String,
+    /** 앞뒤 공백 제거 후 1~1000자. */
+    val content: String,
+)
+
 /** POST /api/v1/mypage/weights 응답. */
 @Serializable
 data class MyPageWeightCreateResponse(

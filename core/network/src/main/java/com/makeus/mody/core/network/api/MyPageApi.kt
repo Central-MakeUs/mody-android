@@ -6,6 +6,8 @@ import com.makeus.mody.core.network.model.mypage.MyPageProfileResponse
 import com.makeus.mody.core.network.model.mypage.MyPageProfileUpdateRequest
 import com.makeus.mody.core.network.model.mypage.MyPageProfileUpdateResponse
 import com.makeus.mody.core.network.model.mypage.MyPageWeightCreateRequest
+import com.makeus.mody.core.network.model.mypage.MyPageFeedbackRequest
+import com.makeus.mody.core.network.model.mypage.MyPageTargetWeightRequest
 import com.makeus.mody.core.network.model.mypage.MyPageWeightCreateResponse
 import com.makeus.mody.core.network.model.mypage.MyPageWeightsResponse
 import com.makeus.mody.core.network.model.mypage.NotificationSettingRequest
@@ -33,6 +35,18 @@ interface MyPageApi {
     suspend fun createWeight(
         @Body request: MyPageWeightCreateRequest,
     ): ApiResponse<MyPageWeightCreateResponse>
+
+    /** 목표 체중만 변경. 체중 기록은 추가하지 않는다. 범위 밖이면 MEMBER306. */
+    @PATCH("api/v1/mypage/target-weight")
+    suspend fun updateTargetWeight(
+        @Body request: MyPageTargetWeightRequest,
+    ): ApiResponse<Unit>
+
+    /** 모디에게 의견 보내기. 내용 1~1000자, 비었거나 길면 MYPAGE304. */
+    @POST("api/v1/mypage/feedbacks")
+    suspend fun sendFeedback(
+        @Body request: MyPageFeedbackRequest,
+    ): ApiResponse<Unit>
 
     /** 프로필 상세(로그인 수단·이름·생년월일). */
     @GET("api/v1/mypage/profile")

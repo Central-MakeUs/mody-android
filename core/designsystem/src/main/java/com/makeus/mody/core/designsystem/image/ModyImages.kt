@@ -9,6 +9,9 @@ import com.makeus.mody.core.designsystem.R
 object ModyImages {
     @DrawableRes val DefaultAvatar = R.drawable.img_default_avatar
 
+    /** 피드 의견 배너 캐릭터(시안 개발 파일 129:3557). */
+    @DrawableRes val FeedbackBanner = R.drawable.img_feedback_banner
+
     /** 강제 업데이트 모달 일러스트(시안 개발 파일 85:3337). */
     @DrawableRes val DialogUpdate = R.drawable.img_dialog_update
 

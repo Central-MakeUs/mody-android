@@ -2,6 +2,7 @@ package com.makeus.mody.feature.mypage.contract
 
 import com.makeus.mody.core.commonui.base.UiState
 import com.makeus.mody.core.model.HealthAvailability
+import com.makeus.mody.core.model.error.ErrorAlert
 import com.makeus.mody.core.model.WeightSummary
 
 data class MyPageState(
@@ -21,8 +22,21 @@ data class MyPageState(
     val showWeightSheet: Boolean = false,
     /** 체중 기록 저장 중. */
     val isRecordingWeight: Boolean = false,
-    /** 체중 기록 저장 실패 메시지(토스트 후 소비). */
-    val weightError: String? = null,
+    /**
+     * 사용자가 누른 동작(체중 기록·목표 체중·의견 전송)의 실패. 다이얼로그로 알리고 확인 시 소비.
+     * 실패한 시트는 열린 채로 둬 입력을 그대로 다시 보낼 수 있다.
+     */
+    val actionError: ErrorAlert? = null,
+    /** 목표 체중 변경 바텀시트 표시 여부. */
+    val showTargetWeightSheet: Boolean = false,
+    /** 목표 체중 저장 중. */
+    val isUpdatingTargetWeight: Boolean = false,
+    /** 의견 보내기 바텀시트 표시 여부. */
+    val showFeedbackSheet: Boolean = false,
+    /** 의견 전송 중. */
+    val isSendingFeedback: Boolean = false,
+    /** 의견 전송 성공 안내(토스트 후 소비). 실패는 [actionError]. */
+    val feedbackNotice: String? = null,
     /** 상단바 알림 아이콘 뱃지(안 읽은 알림 존재). */
     val hasUnreadNotification: Boolean = false,
     /**

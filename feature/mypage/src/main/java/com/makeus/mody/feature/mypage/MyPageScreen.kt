@@ -1,7 +1,6 @@
 package com.makeus.mody.feature.mypage
 
 import com.makeus.mody.core.designsystem.component.LocalBottomBarInset
-import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -35,11 +34,13 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.makeus.mody.core.commonui.health.openHealthConnect
+import com.makeus.mody.core.designsystem.component.LocalModyToast
 import com.makeus.mody.core.designsystem.component.ModyAvatar
 import com.makeus.mody.core.designsystem.component.ModyAvatarSkeleton
 import com.makeus.mody.core.designsystem.component.ModyErrorDialog
 import com.makeus.mody.core.designsystem.component.ModyLogoTopBar
 import com.makeus.mody.core.designsystem.component.ModyTextSkeleton
+import com.makeus.mody.core.designsystem.component.ModyToastType
 import com.makeus.mody.core.designsystem.icon.ModyIcons
 import com.makeus.mody.core.designsystem.theme.ModyTheme
 import com.makeus.mody.core.model.WeightSummary
@@ -56,10 +57,11 @@ fun MyPageScreen(viewModel: MyPageViewModel = hiltViewModel()) {
     val context = LocalContext.current
     // 탭 진입 시 최신화(다른 화면에서 프로필/체중 변경 반영). VM은 탭 전환에도 유지되므로 재조회 필요.
     LaunchedEffect(Unit) { viewModel.onIntent(MyPageIntent.Refresh) }
-    // 의견 전송 성공 → 토스트 1회. 실패는 아래 다이얼로그(실패는 확인을 받아야 놓치지 않는다).
+    // 의견 전송 성공 → 모디 토스트(성공). 실패는 아래 다이얼로그(실패는 확인을 받아야 놓치지 않는다).
+    val toast = LocalModyToast.current
     LaunchedEffect(state.feedbackNotice) {
         state.feedbackNotice?.let {
-            Toast.makeText(context, it, Toast.LENGTH_SHORT).show()
+            toast.show(it, ModyToastType.Success)
             viewModel.onIntent(MyPageIntent.FeedbackNoticeShown)
         }
     }

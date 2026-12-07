@@ -1,5 +1,6 @@
 package com.makeus.mody.core.model
 
+import java.time.LocalDate
 import java.time.LocalTime
 
 enum class RecordType { MEAL, EXERCISE, UNKNOWN }
@@ -24,6 +25,8 @@ data class FeedRecord(
     // EXERCISE
     val exerciseDurationMinutes: Int?,
     val exerciseName: String?,
+    /** 기록한 날. 상세 응답만 내려준다(목록은 조회 날짜가 곧 이 값). 없으면 null. */
+    val recordedOn: LocalDate? = null,
 )
 
 /** 커서 페이지네이션 결과. */

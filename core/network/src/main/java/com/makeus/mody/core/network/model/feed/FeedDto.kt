@@ -74,6 +74,8 @@ data class RecordDetailItemResponse(
     val exerciseName: String? = null,
     val imageUrl: String? = null,
     val imageCropRegion: ImageCropRegionDto? = null,
+    /** 기록한 날(yyyy-MM-dd). 알림으로 들어올 때 그날 목록을 꾸리는 데 쓴다. */
+    val recordedOn: String? = null,
 )
 
 /** 기록 댓글 목록. 커서 페이지네이션. */

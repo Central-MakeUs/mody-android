@@ -140,6 +140,7 @@ private fun RecordDetailItemResponse.toFeedRecord(): FeedRecord =
         menu = menu,
         exerciseDurationMinutes = exerciseDurationMinutes,
         exerciseName = exerciseName,
+        recordedOn = recordedOn?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
     )
 
 private fun CommentCursorResponse.toCommentPage(): CommentPage =

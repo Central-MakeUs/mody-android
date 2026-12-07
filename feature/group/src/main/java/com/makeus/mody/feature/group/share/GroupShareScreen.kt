@@ -1,6 +1,5 @@
 package com.makeus.mody.feature.group.share
 
-import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -27,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.makeus.mody.core.designsystem.component.ModyButton
 import com.makeus.mody.core.designsystem.component.ModyButtonVariant
+import com.makeus.mody.core.designsystem.component.ModyErrorDialog
 import com.makeus.mody.core.designsystem.theme.ModyTheme
 import com.makeus.mody.feature.group.GroupViewModel
 import com.makeus.mody.feature.group.component.GroupScaffold
@@ -37,6 +37,16 @@ fun GroupShareScreen(viewModel: GroupViewModel) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
+
+    // 카카오 공유 실패는 VM 상태로 — 콜백이 늦게 와도(화면 재생성 후) 다이얼로그가 사라지지 않는다.
+    if (state.shareFailed) {
+        ModyErrorDialog(
+            title = "공유에 실패했어요",
+            // 카카오톡 미설치 시 웹 공유로도 가서, 원인을 단정하지 않는 문구로 둔다.
+            message = "잠시 후 다시 시도해주세요.\n코드를 복사해 직접 보내도 돼요.",
+            onDismiss = { viewModel.onIntent(GroupIntent.ShareErrorShown) },
+        )
+    }
 
     GroupScaffold(
         title = "그룹에 함께할 친구를\n초대해보세요!",
@@ -60,7 +70,7 @@ fun GroupShareScreen(viewModel: GroupViewModel) {
                 state.inviteCode?.let { code ->
                     viewModel.onIntent(GroupIntent.KakaoShareClicked)
                     KakaoInviteSharer.share(context, code, state.groupName) {
-                        Toast.makeText(context, "공유에 실패했어요.", Toast.LENGTH_SHORT).show()
+                        viewModel.onIntent(GroupIntent.KakaoShareFailed(code))
                     }
                 }
             },

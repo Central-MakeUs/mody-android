@@ -44,7 +44,8 @@ object KakaoInviteSharer {
             ShareClient.instance.shareCustom(context, TEMPLATE_ID, templateArgs) { result, error ->
                 when {
                     error != null -> onError(error)
-                    result != null -> context.startActivity(result.intent)
+                    // 콜백 안에서 터지면 onError 를 건너뛰고 앱이 죽는다 — 웹 공유 분기처럼 잡는다.
+                    result != null -> runCatching { context.startActivity(result.intent) }.onFailure(onError)
                     else -> onError(IllegalStateException("카카오 공유 결과 없음"))
                 }
             }

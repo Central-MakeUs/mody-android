@@ -78,6 +78,11 @@ class GroupViewModel @Inject constructor(
             is GroupIntent.KakaoShareClicked ->
                 analyticsLogger.log(AnalyticsEvent.GroupShareClick(ShareMethod.KAKAO))
 
+            // 지난 초대의 공유가 늦게 실패한 거면 지금 초대 화면에 띄우지 않는다.
+            is GroupIntent.KakaoShareFailed ->
+                if (intent.code == currentState.inviteCode) setState { copy(shareFailed = true) }
+            is GroupIntent.ShareErrorShown -> setState { copy(shareFailed = false) }
+
             is GroupIntent.ShareDoneClicked -> {
                 // 그룹 생성 완료 → 메인으로. 온보딩/그룹 백스택 제거.
                 analyticsLogger.log(AnalyticsEvent.GroupCreateFinish)
@@ -99,7 +104,8 @@ class GroupViewModel @Inject constructor(
         try {
             val group = groupRepository.createGroup(currentState.groupName)
             analyticsLogger.log(AnalyticsEvent.GroupCreateSuccess(entrySource.toEntryPoint()))
-            setState { copy(isLoading = false, inviteCode = group.code, codeCopied = false) }
+            // 새 초대 코드면 이전 초대의 공유 실패·복사 표시를 지운다.
+            setState { copy(isLoading = false, inviteCode = group.code, codeCopied = false, shareFailed = false) }
             navigationHelper.navigate(NavigationEvent.To(GroupGraph.GroupShareRoute))
         } catch (e: CancellationException) {
             throw e

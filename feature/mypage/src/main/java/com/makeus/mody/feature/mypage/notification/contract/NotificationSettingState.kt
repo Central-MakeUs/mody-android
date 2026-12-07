@@ -2,6 +2,7 @@ package com.makeus.mody.feature.mypage.notification.contract
 
 import com.makeus.mody.core.commonui.base.UiState
 import com.makeus.mody.core.domain.feature.CommentFeature
+import com.makeus.mody.core.model.error.ErrorAlert
 
 data class NotificationSettingState(
     /** 식사 및 운동 알림(끄면 식사/운동 스케줄 편집 숨김). */
@@ -28,5 +29,18 @@ data class NotificationSettingState(
      * (서버 PATCH 가 전체 교체라 항상 토글 3개를 함께 보내기 때문).
      */
     val isLoaded: Boolean = false,
-    val error: String? = null,
-) : UiState
+    /**
+     * 조회·저장 실패 대기열. 토글·시간 저장이 거의 동시에 실패하면 하나가 덮여 사라지지 않게 차례로 보여준다.
+     * 화면은 [error](맨 앞)만 띄우고, 확인하면 다음 것이 뜬다.
+     */
+    val errors: List<QueuedError> = emptyList(),
+) : UiState {
+    /** 지금 띄울 실패(대기열 맨 앞). */
+    val error: QueuedError? get() = errors.firstOrNull()
+}
+
+/**
+ * 대기열의 실패 한 건. 확인을 두 번 눌러도(확인 + 뒤로가기) 다음 실패까지 지워지지 않게
+ * 띄운 건의 [id] 로만 지운다.
+ */
+data class QueuedError(val id: Long, val alert: ErrorAlert)

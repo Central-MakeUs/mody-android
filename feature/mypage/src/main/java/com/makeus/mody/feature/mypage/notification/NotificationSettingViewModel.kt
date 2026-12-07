@@ -6,23 +6,25 @@ import com.makeus.mody.core.domain.analytics.AnalyticsEvent
 import com.makeus.mody.core.domain.analytics.AnalyticsLogger
 import com.makeus.mody.core.domain.analytics.ScheduleEntrySource
 import com.makeus.mody.core.domain.analytics.log
+import com.makeus.mody.core.domain.repository.MyPageRepository
 import com.makeus.mody.core.model.ExerciseSchedule
 import com.makeus.mody.core.model.MealSchedule
 import com.makeus.mody.core.model.MealType
 import com.makeus.mody.core.model.NotificationSettings
-import com.makeus.mody.core.domain.repository.MyPageRepository
+import com.makeus.mody.core.model.error.ErrorAlert
+import com.makeus.mody.core.model.error.toErrorAlert
 import com.makeus.mody.core.navigation.NavigationEvent
 import com.makeus.mody.core.navigation.NavigationHelper
 import com.makeus.mody.feature.mypage.notification.contract.NotificationSettingIntent
 import com.makeus.mody.feature.mypage.notification.contract.NotificationSettingState
+import com.makeus.mody.feature.mypage.notification.contract.QueuedError
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
-private const val ERROR_MESSAGE = "잠시 후 다시 시도해주세요."
 
 /** 토글 연타를 합치는 디바운스 시간. */
 private const val TOGGLE_DEBOUNCE_MS = 400L
@@ -114,7 +116,9 @@ class NotificationSettingViewModel @Inject constructor(
                 ),
             )
 
-            is NotificationSettingIntent.ErrorShown -> setState { copy(error = null) }
+            // 띄운 그 건만 지운다 — 같은 확인이 두 번 와도 다음 실패는 남는다.
+            is NotificationSettingIntent.ErrorShown ->
+                setState { copy(errors = errors.filterNot { it.id == intent.id }) }
         }
     }
 
@@ -142,9 +146,11 @@ class NotificationSettingViewModel @Inject constructor(
             applySettings(myPageRepository.refreshNotificationSettings())
         } catch (e: CancellationException) {
             throw e
-        } catch (_: Exception) {
+        } catch (e: Exception) {
             // 캐시가 있으면 조용히 무시(오프라인 등 stale 유지), 없으면 에러 노출.
-            setState { copy(isLoading = false, error = if (cached == null) ERROR_MESSAGE else error) }
+            setState {
+                copy(isLoading = false, errors = if (cached == null) errors + queued(e.toErrorAlert("알림 설정을 불러오지 못했어요")) else errors)
+            }
         }
     }
 
@@ -172,8 +178,27 @@ class NotificationSettingViewModel @Inject constructor(
         val pendingSchedule = scheduleSyncJob?.isActive == true
         toggleSyncJob?.cancel()
         scheduleSyncJob?.cancel()
-        if (pendingToggle) runCatching { pushToggles() }
-        if (pendingSchedule) runCatching { pushSchedules() }
+        if (pendingToggle) ignoreFailure { pushToggles() }
+        if (pendingSchedule) ignoreFailure { pushSchedules() }
+    }
+
+    /** 저장 실패 후 서버값으로 되돌린다(낙관적 UI 정정). 이것까지 실패하면 다음 진입에 다시 맞춘다. */
+    private suspend fun resyncFromServer() {
+        ignoreFailure { applySettings(myPageRepository.refreshNotificationSettings()) }
+    }
+
+    private var nextErrorId = 0L
+
+    private fun queued(alert: ErrorAlert) = QueuedError(id = nextErrorId++, alert = alert)
+
+    /** 실패는 무시하되 취소는 전파한다(runCatching 은 CancellationException 까지 삼킨다). */
+    private suspend inline fun ignoreFailure(block: () -> Unit) {
+        try {
+            block()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+        }
     }
 
     /**
@@ -188,10 +213,10 @@ class NotificationSettingViewModel @Inject constructor(
                 pushToggles()
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: Exception) {
-                // 저장 실패 → 에러 노출 + 서버값으로 재동기화(낙관적 UI 정정).
-                setState { copy(error = ERROR_MESSAGE) }
-                runCatching { applySettings(myPageRepository.refreshNotificationSettings()) }
+            } catch (e: Exception) {
+                // 저장 실패 → 다이얼로그 + 서버값으로 재동기화(낙관적 UI 정정). 켜진 줄 알고 넘어가면 알림이 안 온다.
+                setState { copy(errors = errors + queued(e.toErrorAlert("알림 설정을 저장하지 못했어요"))) }
+                resyncFromServer()
             }
         }
     }
@@ -228,10 +253,10 @@ class NotificationSettingViewModel @Inject constructor(
                 pushSchedules()
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: Exception) {
-                // 실패 → 에러 노출 + 서버값으로 재동기화(낙관적 편집 정정).
-                setState { copy(error = ERROR_MESSAGE) }
-                runCatching { applySettings(myPageRepository.refreshNotificationSettings()) }
+            } catch (e: Exception) {
+                // 실패 → 다이얼로그 + 서버값으로 재동기화(낙관적 편집 정정).
+                setState { copy(errors = errors + queued(e.toErrorAlert("알림 시간을 저장하지 못했어요"))) }
+                resyncFromServer()
             }
         }
     }

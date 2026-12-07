@@ -15,6 +15,8 @@ data class GroupState(
     // 친구 초대 - 내 그룹 초대 코드 (null = 로딩중)
     val inviteCode: String? = null,
     val codeCopied: Boolean = false,
+    // 카카오 공유 실패 다이얼로그 표시(확인 시 false 로 소비)
+    val shareFailed: Boolean = false,
     // 생성/참여 네트워크 진행중
     val isLoading: Boolean = false,
 ) : UiState {

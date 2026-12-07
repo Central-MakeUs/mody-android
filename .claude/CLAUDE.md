@@ -270,6 +270,11 @@ buildConfigField("String", "BASE_URL", "\"https://api.mody.makeus.in/\"")
 - **versionCode 는 되돌릴 수 없다.** 기기/Play 모두 더 낮은 값 설치·업로드를 거부한다.
   올리기 전 Play Console 의 최고 versionCode 를 확인한다.
 
+**제출 빌드는 `tools/release/build-aab.sh <versionName> <versionCode>` 로 만든다**(스킬 `release-build`).
+아래 함정(데몬·버전·광고 권한·debug 서명·main 과 다른 커밋)을 전부 검사하고 `~/Downloads/mody-<name>-<code>.aab`
+로 내놓는다. 출시노트 재료는 `tools/release/changes.sh`(지난 `vX.Y.Z` 태그 이후 PR·feat/fix 커밋).
+릴리스 태그 메시지에 `versionCode: N` 을 남겨 다음 버전의 기준으로 쓴다.
+
 업로드 전 산출물을 직접 뜯어 확인한다. `app/build/intermediates/**` 는 믿지 마라 —
 Studio 백그라운드 빌드가 나중에 덮어써서 AAB 내용과 어긋난다.
 ```bash

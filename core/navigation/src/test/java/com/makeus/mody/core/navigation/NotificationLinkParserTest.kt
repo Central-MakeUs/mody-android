@@ -23,6 +23,30 @@ class NotificationLinkParserTest {
     }
 
     @Test
+    fun `date 쿼리가 있으면 그날로 연다`() {
+        assertEquals(
+            NotificationDestination.Screen(FeedGraph.RecordDetailRoute(groupId = 3, recordId = 42, date = "2026-12-06")),
+            NotificationLinkParser.parse("/groups/3/records/42?date=2026-12-06"),
+        )
+        assertEquals(
+            NotificationDestination.Screen(FeedGraph.RecordDetailRoute(groupId = 3, recordId = 42, date = "2026-12-06")),
+            NotificationLinkParser.parse("/groups/3/records/42?from=push&date=2026-12-06"),
+        )
+    }
+
+    @Test
+    fun `date 가 날짜 형식이 아니면 없는 것으로 본다`() {
+        assertEquals(
+            NotificationDestination.Screen(FeedGraph.RecordDetailRoute(groupId = 3, recordId = 42)),
+            NotificationLinkParser.parse("/groups/3/records/42?date=2026-13-40"),
+        )
+        assertEquals(
+            NotificationDestination.Screen(FeedGraph.RecordDetailRoute(groupId = 3, recordId = 42)),
+            NotificationLinkParser.parse("/groups/3/records/42?date="),
+        )
+    }
+
+    @Test
     fun `id 가 숫자가 아니면 무시한다`() {
         assertNull(NotificationLinkParser.parse("/groups/abc/records/42"))
         assertNull(NotificationLinkParser.parse("/groups/3/records/new"))

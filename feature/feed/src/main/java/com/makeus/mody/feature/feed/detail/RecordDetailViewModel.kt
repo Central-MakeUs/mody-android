@@ -46,7 +46,7 @@ class RecordDetailViewModel @Inject constructor(
 
     private val route = savedStateHandle.toRoute<FeedGraph.RecordDetailRoute>()
     private val groupId = route.groupId
-    /** null 이면 날짜를 모르는 진입(알림 딥링크). */
+    /** null 이면 날짜를 모르는 진입(날짜 없는 옛 알림 링크) — 상세 응답의 recordedOn 으로 채운다. */
     private val date: LocalDate? = route.date?.let(LocalDate::parse)
 
     /** 진행 중인 댓글 조회. 페이지를 빠르게 넘기면 이전 조회를 취소한다. */
@@ -197,23 +197,37 @@ class RecordDetailViewModel @Inject constructor(
     }
 
     /**
-     * 슬라이드용 기록 리스트. 날짜를 알면(피드에서 진입) 그날 그룹 전체를 커서 끝까지 모은다.
-     * 날짜가 없으면(알림 딥링크) 그 기록 한 장만 — 알림은 "그 기록"을 보러 오는 거라 넘겨볼 필요가 없다.
-     * 한 장이면 페이지 표시(점)도 그리지 않는다.
+     * 슬라이드용 기록 리스트.
+     * - 날짜를 알면(피드 진입, 알림 링크 ?date=) 그날 그룹 전체를 커서 끝까지 모은다.
+     * - 모르면(날짜 없는 옛 알림 링크) 상세 응답의 recordedOn 으로 그날 목록을 꾸린다.
+     * - 그래도 날짜가 없거나, 그날 목록에 그 기록이 없으면(링크 날짜가 틀림) 그 기록 한 장만 보여준다 —
+     *   엉뚱한 기록이 첫 장에 뜨는 것보다 낫다.
      */
     private suspend fun loadAllRecords(): List<FeedCardUi> {
-        if (date == null) {
-            return feedRepository.getRecordDetail(groupId, route.recordId).records
-                .filter { it.recordId == route.recordId }
-                .map { it.toFeedCardUi() }
-        }
+        val target = route.recordId
+        var single: List<FeedCardUi>? = null
+        val day = date ?: run {
+            val detail = feedRepository.getRecordDetail(groupId, target).records.firstOrNull { it.recordId == target }
+            single = listOfNotNull(detail?.toFeedCardUi())
+            detail?.recordedOn
+        } ?: return single.orEmpty()
+
+        val dayRecords = loadDayRecords(day)
+        if (dayRecords.any { it.id == target }) return dayRecords
+        return single ?: feedRepository.getRecordDetail(groupId, target).records
+            .filter { it.recordId == target }
+            .map { it.toFeedCardUi() }
+    }
+
+    /** [day] 그룹 기록 전체(커서 끝까지, 최대 [MAX_DETAIL_PAGES] 페이지). */
+    private suspend fun loadDayRecords(day: LocalDate): List<FeedCardUi> {
         val result = mutableListOf<FeedCardUi>()
         var cursor: Long? = null
         var hasNext = true
         var guard = 0
         while (hasNext && guard < MAX_DETAIL_PAGES) {
             guard++
-            val page = feedRepository.getRecords(groupId, date, cursor = cursor)
+            val page = feedRepository.getRecords(groupId, day, cursor = cursor)
             result += page.records.map { it.toFeedCardUi() }
             cursor = page.nextCursor
             hasNext = page.hasNext && cursor != null

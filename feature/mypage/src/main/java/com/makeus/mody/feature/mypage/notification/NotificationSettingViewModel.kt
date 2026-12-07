@@ -11,11 +11,13 @@ import com.makeus.mody.core.model.ExerciseSchedule
 import com.makeus.mody.core.model.MealSchedule
 import com.makeus.mody.core.model.MealType
 import com.makeus.mody.core.model.NotificationSettings
+import com.makeus.mody.core.model.error.ErrorAlert
 import com.makeus.mody.core.model.error.toErrorAlert
 import com.makeus.mody.core.navigation.NavigationEvent
 import com.makeus.mody.core.navigation.NavigationHelper
 import com.makeus.mody.feature.mypage.notification.contract.NotificationSettingIntent
 import com.makeus.mody.feature.mypage.notification.contract.NotificationSettingState
+import com.makeus.mody.feature.mypage.notification.contract.QueuedError
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
@@ -114,7 +116,9 @@ class NotificationSettingViewModel @Inject constructor(
                 ),
             )
 
-            is NotificationSettingIntent.ErrorShown -> setState { copy(errors = errors.drop(1)) }
+            // 띄운 그 건만 지운다 — 같은 확인이 두 번 와도 다음 실패는 남는다.
+            is NotificationSettingIntent.ErrorShown ->
+                setState { copy(errors = errors.filterNot { it.id == intent.id }) }
         }
     }
 
@@ -145,7 +149,7 @@ class NotificationSettingViewModel @Inject constructor(
         } catch (e: Exception) {
             // 캐시가 있으면 조용히 무시(오프라인 등 stale 유지), 없으면 에러 노출.
             setState {
-                copy(isLoading = false, errors = if (cached == null) errors + e.toErrorAlert("알림 설정을 불러오지 못했어요") else errors)
+                copy(isLoading = false, errors = if (cached == null) errors + queued(e.toErrorAlert("알림 설정을 불러오지 못했어요")) else errors)
             }
         }
     }
@@ -183,6 +187,10 @@ class NotificationSettingViewModel @Inject constructor(
         ignoreFailure { applySettings(myPageRepository.refreshNotificationSettings()) }
     }
 
+    private var nextErrorId = 0L
+
+    private fun queued(alert: ErrorAlert) = QueuedError(id = nextErrorId++, alert = alert)
+
     /** 실패는 무시하되 취소는 전파한다(runCatching 은 CancellationException 까지 삼킨다). */
     private suspend inline fun ignoreFailure(block: () -> Unit) {
         try {
@@ -207,7 +215,7 @@ class NotificationSettingViewModel @Inject constructor(
                 throw e
             } catch (e: Exception) {
                 // 저장 실패 → 다이얼로그 + 서버값으로 재동기화(낙관적 UI 정정). 켜진 줄 알고 넘어가면 알림이 안 온다.
-                setState { copy(errors = errors + e.toErrorAlert("알림 설정을 저장하지 못했어요")) }
+                setState { copy(errors = errors + queued(e.toErrorAlert("알림 설정을 저장하지 못했어요"))) }
                 resyncFromServer()
             }
         }
@@ -247,7 +255,7 @@ class NotificationSettingViewModel @Inject constructor(
                 throw e
             } catch (e: Exception) {
                 // 실패 → 다이얼로그 + 서버값으로 재동기화(낙관적 편집 정정).
-                setState { copy(errors = errors + e.toErrorAlert("알림 시간을 저장하지 못했어요")) }
+                setState { copy(errors = errors + queued(e.toErrorAlert("알림 시간을 저장하지 못했어요"))) }
                 resyncFromServer()
             }
         }

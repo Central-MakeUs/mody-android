@@ -49,9 +49,9 @@ fun NotificationSettingScreen(viewModel: NotificationSettingViewModel = hiltView
     // 조회·저장 실패는 다이얼로그 — 저장 실패를 놓치면 알림이 켜진 줄 안다.
     state.error?.let { error ->
         ModyErrorDialog(
-            title = error.title,
-            message = error.message,
-            onDismiss = { viewModel.onIntent(NotificationSettingIntent.ErrorShown) },
+            title = error.alert.title,
+            message = error.alert.message,
+            onDismiss = { viewModel.onIntent(NotificationSettingIntent.ErrorShown(error.id)) },
         )
     }
 

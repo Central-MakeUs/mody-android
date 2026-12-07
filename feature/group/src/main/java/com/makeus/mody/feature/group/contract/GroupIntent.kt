@@ -25,8 +25,9 @@ sealed class GroupIntent : UiIntent {
     data object CopyCodeClicked : GroupIntent()
     data object KakaoShareClicked : GroupIntent()
 
-    // 카카오 공유 실패(SDK 콜백) → 다이얼로그 / 다이얼로그 확인
-    data object KakaoShareFailed : GroupIntent()
+    // 카카오 공유 실패(SDK 콜백) → 다이얼로그 / 다이얼로그 확인.
+    // 콜백은 늦게 올 수 있어 어떤 초대 코드의 공유였는지 함께 넘긴다.
+    data class KakaoShareFailed(val code: String) : GroupIntent()
     data object ShareErrorShown : GroupIntent()
     data object ShareDoneClicked : GroupIntent()
 

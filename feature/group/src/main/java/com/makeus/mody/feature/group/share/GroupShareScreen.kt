@@ -42,7 +42,8 @@ fun GroupShareScreen(viewModel: GroupViewModel) {
     if (state.shareFailed) {
         ModyErrorDialog(
             title = "공유에 실패했어요",
-            message = "카카오톡이 설치돼 있는지 확인하고 다시 시도해주세요.\n코드를 복사해 직접 보내도 돼요.",
+            // 카카오톡 미설치 시 웹 공유로도 가서, 원인을 단정하지 않는 문구로 둔다.
+            message = "잠시 후 다시 시도해주세요.\n코드를 복사해 직접 보내도 돼요.",
             onDismiss = { viewModel.onIntent(GroupIntent.ShareErrorShown) },
         )
     }
@@ -69,7 +70,7 @@ fun GroupShareScreen(viewModel: GroupViewModel) {
                 state.inviteCode?.let { code ->
                     viewModel.onIntent(GroupIntent.KakaoShareClicked)
                     KakaoInviteSharer.share(context, code, state.groupName) {
-                        viewModel.onIntent(GroupIntent.KakaoShareFailed)
+                        viewModel.onIntent(GroupIntent.KakaoShareFailed(code))
                     }
                 }
             },

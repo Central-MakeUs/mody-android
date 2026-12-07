@@ -25,5 +25,5 @@ sealed class NotificationSettingIntent : UiIntent {
     data object SameTimeClicked : NotificationSettingIntent()
     data object SameTimeSheetDismissed : NotificationSettingIntent()
 
-    data object ErrorShown : NotificationSettingIntent()
+    data class ErrorShown(val id: Long) : NotificationSettingIntent()
 }

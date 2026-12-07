@@ -10,6 +10,7 @@ import androidx.activity.viewModels
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -22,6 +23,9 @@ import androidx.navigation.compose.rememberNavController
 import androidx.compose.foundation.layout.Box
 import android.net.Uri
 import com.makeus.mody.core.designsystem.component.ModyIllustrationDialog
+import com.makeus.mody.core.designsystem.component.LocalModyToast
+import com.makeus.mody.core.designsystem.component.ModyToastHost
+import com.makeus.mody.core.designsystem.component.ModyToastState
 import com.makeus.mody.core.designsystem.image.ModyImages
 import com.makeus.mody.core.domain.analytics.AnalyticsLogger
 import com.makeus.mody.core.designsystem.theme.ModyTheme
@@ -146,6 +150,9 @@ class MainActivity : ComponentActivity() {
             }
 
             ModyTheme {
+                // 앱 안에서 그리는 토스트(시스템 토스트는 모양을 바꿀 수 없다). 화면은 LocalModyToast 로 꺼내 쓴다.
+                val toastState = remember { ModyToastState() }
+                CompositionLocalProvider(LocalModyToast provides toastState) {
                 val mainViewModel: MainViewModel = hiltViewModel()
                 val startRoute by mainViewModel.startRoute.collectAsState()
                 val gate by mainViewModel.splashGate.collectAsState()
@@ -190,6 +197,9 @@ class MainActivity : ComponentActivity() {
                         onDismissRequest = {}, // 진행 여부는 skipPossible 이 결정
                     )
                     else -> Unit
+                }
+                // 화면 위에 그리도록 마지막에 둔다(다이얼로그는 별도 창이라 그 위로는 못 뜬다).
+                ModyToastHost(state = toastState)
                 }
             }
         }

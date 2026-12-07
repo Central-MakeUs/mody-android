@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.makeus.mody.core.designsystem.component.modyToastAnchor
 import com.makeus.mody.core.designsystem.component.LocalBottomBarInset
 import com.makeus.mody.core.designsystem.theme.ModyTheme
 import dev.chrisbanes.haze.HazeState
@@ -66,7 +67,8 @@ fun MainScreen(viewModel: MainScreenViewModel = hiltViewModel()) {
             onSelect = viewModel::selectTab,
             hazeState = hazeState,
             layout = bottomBarLayout,
-            modifier = Modifier.align(Alignment.BottomCenter),
+            // 토스트가 떠 있는 탭 바 위에 뜨도록.
+            modifier = Modifier.align(Alignment.BottomCenter).modyToastAnchor(),
         )
 
         // 피드 FAB 딤 오버레이: statusBarsPadding 밖(이 Box 레벨)에서 그려야

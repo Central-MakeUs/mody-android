@@ -1,6 +1,5 @@
 package com.makeus.mody.feature.feed.detail
 
-import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -53,7 +52,6 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -71,6 +69,8 @@ import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.makeus.mody.core.designsystem.component.modyToastAnchor
+import com.makeus.mody.core.designsystem.component.LocalModyToast
 import com.makeus.mody.core.designsystem.component.ModyAvatar
 import com.makeus.mody.core.designsystem.component.ModyBackTopBar
 import com.makeus.mody.core.designsystem.component.ModyDialog
@@ -145,17 +145,20 @@ private fun RecordDetailContent(
 
         // 응원 댓글 입력바: 기능이 열렸을 때만 노출(닫히면 전송도 차단).
         if (state.commentEnabled) {
-            EmojiBar(
-                // 전송 중에도 누를 수 있다 — 미리 붙고 순서대로 보내진다(도배 제한은 ViewModel 이 한다).
-                enabled = state.records.isNotEmpty(),
-                onClick = { onIntent(RecordDetailIntent.EmojiClicked(it)) },
-            )
-            CommentInputBar(
-                value = state.commentInput,
-                canSend = state.canSend,
-                onChange = { onIntent(RecordDetailIntent.CommentInputChanged(it)) },
-                onSend = { onIntent(RecordDetailIntent.SendCommentClicked) },
-            )
+            // 토스트(이모지 도배 제한 등)가 이모지 바·입력바 위에 뜨도록.
+            Column(modifier = Modifier.modyToastAnchor()) {
+                EmojiBar(
+                    // 전송 중에도 누를 수 있다 — 미리 붙고 순서대로 보내진다(도배 제한은 ViewModel 이 한다).
+                    enabled = state.records.isNotEmpty(),
+                    onClick = { onIntent(RecordDetailIntent.EmojiClicked(it)) },
+                )
+                CommentInputBar(
+                    value = state.commentInput,
+                    canSend = state.canSend,
+                    onChange = { onIntent(RecordDetailIntent.CommentInputChanged(it)) },
+                    onSend = { onIntent(RecordDetailIntent.SendCommentClicked) },
+                )
+            }
         }
     }
 
@@ -168,10 +171,10 @@ private fun RecordDetailContent(
     }
 
     // 이모지 도배 제한 안내. 화면을 막을 일이 아니라 다이얼로그 대신 토스트.
-    val context = LocalContext.current
+    val toast = LocalModyToast.current
     LaunchedEffect(state.emojiLimitNotice) {
         val notice = state.emojiLimitNotice ?: return@LaunchedEffect
-        Toast.makeText(context, notice, Toast.LENGTH_SHORT).show()
+        toast.show(notice)
         onIntent(RecordDetailIntent.EmojiLimitNoticeShown)
     }
     RecordActionDialogs(state = state, onIntent = onIntent)

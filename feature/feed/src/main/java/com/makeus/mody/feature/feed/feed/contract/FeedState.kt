@@ -1,5 +1,6 @@
 package com.makeus.mody.feature.feed.feed.contract
 
+import com.makeus.mody.core.model.error.ErrorAlert
 import com.makeus.mody.core.commonui.base.UiState
 import com.makeus.mody.core.domain.feature.CommentFeature
 import com.makeus.mody.core.model.CropRegion
@@ -84,6 +85,21 @@ data class FeedState(
     val deleteTargetRecordId: Long? = null,
     val isDeleting: Boolean = false,
     val deleteError: String? = null,
+    // 의견 배너: 지금 보는 날짜가 오늘인지 + 이번 큰 버전에서 아직 의견을 안 보냈는지.
+    val isTodaySelected: Boolean = true,
+    val feedbackPromptEligible: Boolean = false,
+    // 의견 보내기 시트 → 전송 중 → 성공 토스트 / 실패 다이얼로그
+    val showFeedbackSheet: Boolean = false,
+    val isSendingFeedback: Boolean = false,
+    val feedbackNotice: String? = null,
+    val feedbackError: ErrorAlert? = null,
 ) : UiState {
     val isEmpty: Boolean get() = feeds.isEmpty()
+
+    /**
+     * 피드 의견 배너 노출. 정책: 기록을 올린 그날(오늘 피드에 내 글이 있을 때)만, 이번 큰 버전에서
+     * 아직 의견을 안 보낸 사람에게. 첫 카드 아래에 둔다.
+     */
+    val showFeedbackBanner: Boolean
+        get() = feedbackPromptEligible && isTodaySelected && myMemberId != null && feeds.any { it.memberId == myMemberId }
 }

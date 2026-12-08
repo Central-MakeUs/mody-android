@@ -57,6 +57,11 @@ interface SessionRepository {
     /** 마지막 걸음 수 동기화 체크포인트. 없으면 null. */
     suspend fun getStepSyncCheckpoint(): StepSyncCheckpoint?
 
+    /** 의견을 마지막으로 보낸 앱 버전(큰 버전 "1.3"). 피드 의견 배너를 다시 띄울지 판단한다. 없으면 null. */
+    suspend fun getFeedbackSentVersion(): String?
+
+    suspend fun saveFeedbackSentVersion(version: String)
+
     /** 로그아웃 등 세션 초기화(토큰 + 상태 제거). */
     suspend fun clear()
 }

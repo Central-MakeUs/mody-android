@@ -39,6 +39,7 @@ class SessionRepositoryImpl @Inject constructor(
         val LAST_LOGIN_TYPE = stringPreferencesKey("last_login_type")
         val LAST_GROUP_ID = longPreferencesKey("last_group_id")
         val HEALTH_PERMISSION_ASKED = booleanPreferencesKey("health_permission_asked")
+        val FEEDBACK_SENT_VERSION = stringPreferencesKey("feedback_sent_version")
 
         // 걸음 수 동기화 체크포인트. 세 값이 한 묶음이라 하나라도 없으면 없는 것으로 본다.
         val STEP_SYNC_GROUP_ID = longPreferencesKey("step_sync_group_id")
@@ -106,6 +107,13 @@ class SessionRepositoryImpl @Inject constructor(
         safePreferences.map { it[Keys.LAST_GROUP_ID] }.first()
 
 
+    override suspend fun getFeedbackSentVersion(): String? =
+        safePreferences.map { it[Keys.FEEDBACK_SENT_VERSION] }.first()
+
+    override suspend fun saveFeedbackSentVersion(version: String) {
+        dataStore.edit { it[Keys.FEEDBACK_SENT_VERSION] = version }
+    }
+
     override suspend fun saveHealthPermissionAsked() {
         dataStore.edit { it[Keys.HEALTH_PERMISSION_ASKED] = true }
     }
@@ -145,6 +153,8 @@ class SessionRepositoryImpl @Inject constructor(
             it.remove(Keys.STEP_SYNC_GROUP_ID)
             it.remove(Keys.STEP_SYNC_ANCHOR)
             it.remove(Keys.STEP_SYNC_THROUGH)
+            // 다른 계정으로 들어오면 그 사람은 아직 의견을 안 보냈다.
+            it.remove(Keys.FEEDBACK_SENT_VERSION)
         }
         // 계정 전환 시 이전 사용자의 알림 설정 캐시가 노출되지 않게 함께 제거
         // (로그아웃/탈퇴/세션만료 모두 이 clear 를 지나므로 여기서 일괄 처리).

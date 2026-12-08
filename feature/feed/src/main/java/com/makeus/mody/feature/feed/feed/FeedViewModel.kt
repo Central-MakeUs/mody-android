@@ -3,7 +3,9 @@ package com.makeus.mody.feature.feed.feed
 import android.util.Log
 import androidx.lifecycle.viewModelScope
 import com.makeus.mody.core.commonui.base.BaseViewModel
+import com.makeus.mody.core.model.FeedbackType
 import com.makeus.mody.core.model.Group
+import com.makeus.mody.core.model.error.toErrorAlert
 import com.makeus.mody.core.domain.analytics.AnalyticsEvent
 import com.makeus.mody.core.domain.analytics.AnalyticsLogger
 import com.makeus.mody.core.domain.analytics.AnalyticsUserProperty
@@ -92,7 +94,41 @@ class FeedViewModel @Inject constructor(
         }
         loadMyGroup()
         loadMyMemberId()
+        loadFeedbackPrompt()
         observePendingGroupSelection()
+    }
+
+    /** 의견 배너 자격(이번 큰 버전에서 아직 의견을 안 보냄). 실패하면 띄우지 않는다. */
+    private fun loadFeedbackPrompt() = viewModelScope.launch {
+        val eligible = try {
+            myPageRepository.shouldShowFeedbackPrompt()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            false
+        }
+        setState { copy(feedbackPromptEligible = eligible) }
+    }
+
+    /** 배너에서 연 시트의 의견 전송. 성공하면 배너를 내리고 토스트, 실패하면 시트를 둔 채 다이얼로그. */
+    private fun sendFeedback(type: FeedbackType, content: String) = viewModelScope.launch {
+        if (currentState.isSendingFeedback) return@launch
+        setState { copy(isSendingFeedback = true) }
+        try {
+            myPageRepository.sendFeedback(type, content)
+            setState {
+                copy(
+                    isSendingFeedback = false,
+                    showFeedbackSheet = false,
+                    feedbackPromptEligible = false,
+                    feedbackNotice = "소중한 의견 감사해요!",
+                )
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            setState { copy(isSendingFeedback = false, feedbackError = e.toErrorAlert("의견을 보내지 못했어요")) }
+        }
     }
 
     /** 내 memberId 조회 — 내 게시물엔 신고 메뉴를 숨기기 위한 판별값. 실패 시 null 유지(신고 메뉴 전체 미노출). */
@@ -120,6 +156,8 @@ class FeedViewModel @Inject constructor(
         when (intent) {
             is FeedIntent.ScreenResumed -> {
                 refresh()
+                // 마이페이지에서 의견을 보내고 돌아왔으면 배너를 내린다.
+                loadFeedbackPrompt()
                 // 알림함을 보고 돌아온 경우가 있어 재개마다 뱃지도 재조회.
                 viewModelScope.launch { unreadNotificationStore.refresh() }
             }
@@ -188,6 +226,11 @@ class FeedViewModel @Inject constructor(
                 setState { copy(isFabExpanded = false) }
                 navigationHelper.navigate(NavigationEvent.To(RecordGraph.HealthRoute))
             }
+            is FeedIntent.FeedbackBannerClicked -> setState { copy(showFeedbackSheet = true) }
+            is FeedIntent.FeedbackSheetDismissed -> setState { copy(showFeedbackSheet = false) }
+            is FeedIntent.FeedbackSubmitted -> sendFeedback(intent.type, intent.content)
+            is FeedIntent.FeedbackNoticeShown -> setState { copy(feedbackNotice = null) }
+            is FeedIntent.FeedbackErrorShown -> setState { copy(feedbackError = null) }
             is FeedIntent.WriteMealClicked -> {
                 setState { copy(isFabExpanded = false) }
                 navigationHelper.navigate(NavigationEvent.To(RecordGraph.FoodRoute))
@@ -351,6 +394,7 @@ class FeedViewModel @Inject constructor(
                         feeds = page.records.map { it.toFeedCardUi() },
                         isLoading = false,
                         hasMoreFeeds = feedsCursor != null,
+                        isTodaySelected = date == LocalDate.now(),
                     )
                 }
             }

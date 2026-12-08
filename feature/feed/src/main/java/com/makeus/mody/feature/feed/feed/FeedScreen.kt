@@ -17,8 +17,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -46,18 +46,23 @@ import com.makeus.mody.core.designsystem.component.ModyLoadingIndicator
 import com.makeus.mody.core.designsystem.component.ModyLoadingOverlay
 import com.makeus.mody.core.designsystem.component.ModyLogoTopBar
 import com.makeus.mody.core.designsystem.component.ModyTextSkeleton
+import com.makeus.mody.core.designsystem.component.LocalModyToast
+import com.makeus.mody.core.designsystem.component.ModyFeedbackSheet
+import com.makeus.mody.core.designsystem.component.ModyToastType
 import com.makeus.mody.core.designsystem.icon.ModyIcons
 import com.makeus.mody.core.designsystem.theme.ModyTheme
 import com.makeus.mody.feature.feed.R
 import com.makeus.mody.feature.feed.feed.component.FeedCard
 import com.makeus.mody.feature.feed.feed.component.FeedSkeletonList
 import com.makeus.mody.feature.feed.feed.component.FeedWeekSection
+import com.makeus.mody.feature.feed.feed.component.FeedbackBanner
 import com.makeus.mody.feature.feed.feed.contract.FeedCardUi
 import com.makeus.mody.feature.feed.feed.contract.FeedIntent
 import com.makeus.mody.feature.feed.feed.contract.FeedState
 import com.makeus.mody.feature.feed.feed.contract.GroupUi
 import com.makeus.mody.feature.feed.feed.contract.WeekDayUi
 import java.time.LocalDate
+import com.makeus.mody.core.model.FeedbackType
 
 /** 유저가 속할 수 있는 그룹 최대 개수. */
 private const val MAX_GROUP_COUNT = 4
@@ -127,6 +132,7 @@ private fun FeedContent(
             } else {
                 FeedList(
                     state = state,
+                    onFeedbackBannerClick = { onIntent(FeedIntent.FeedbackBannerClicked) },
                     onCardClick = { id -> onIntent(FeedIntent.FeedCardClicked(id)) },
                     onReportClick = { id -> onIntent(FeedIntent.ReportClicked(id)) },
                     onDeleteClick = { id -> onIntent(FeedIntent.DeleteClicked(id)) },
@@ -201,6 +207,32 @@ private fun FeedContent(
         message = state.deleteError,
         onDismiss = { onIntent(FeedIntent.DeleteErrorShown) },
     )
+
+    if (state.showFeedbackSheet) {
+        ModyFeedbackSheet(
+            options = FeedbackType.entries.map { it.label },
+            maxLength = FeedbackType.MAX_CONTENT_LENGTH,
+            isSending = state.isSendingFeedback,
+            onSubmit = { index, content -> onIntent(FeedIntent.FeedbackSubmitted(FeedbackType.entries[index], content)) },
+            onDismiss = { onIntent(FeedIntent.FeedbackSheetDismissed) },
+        )
+    }
+
+    // 의견 전송 실패는 시트 위 다이얼로그(시트는 열어 둬 다시 보낼 수 있다), 성공은 토스트.
+    state.feedbackError?.let { error ->
+        ModyErrorDialog(
+            title = error.title,
+            message = error.message,
+            onDismiss = { onIntent(FeedIntent.FeedbackErrorShown) },
+        )
+    }
+    val toast = LocalModyToast.current
+    LaunchedEffect(state.feedbackNotice) {
+        state.feedbackNotice?.let {
+            toast.show(it, ModyToastType.Success)
+            onIntent(FeedIntent.FeedbackNoticeShown)
+        }
+    }
 }
 
 /** 그룹 추가 방식 선택 다이얼로그: 참여하기 / 생성하기 (다크 버튼 2개). */
@@ -268,6 +300,7 @@ private fun GroupAddOption(
 @Composable
 private fun FeedList(
     state: FeedState,
+    onFeedbackBannerClick: () -> Unit,
     onCardClick: (Long) -> Unit,
     onReportClick: (Long) -> Unit,
     onDeleteClick: (Long) -> Unit,
@@ -300,7 +333,7 @@ private fun FeedList(
         ),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        items(state.feeds, key = { it.id }) { card ->
+        itemsIndexed(state.feeds, key = { _, card -> card.id }) { index, card ->
             // 남의 글이면 신고, 내 글이면 삭제. myMemberId 로딩 전(null)에는 둘 다 숨긴다 —
             // 판별이 뒤집히면 항목이 신고↔삭제로 바뀌어 보인다.
             val isMine = state.myMemberId != null && card.memberId == state.myMemberId
@@ -312,6 +345,11 @@ private fun FeedList(
                 onReportClick = { onReportClick(card.id) }.takeIf { isOthers },
                 onDeleteClick = { onDeleteClick(card.id) }.takeIf { isMine },
             )
+            // 의견 배너(시안 129:3528): 첫 카드 바로 아래. 노출 조건은 FeedState.showFeedbackBanner.
+            if (index == 0 && state.showFeedbackBanner) {
+                Spacer(modifier = Modifier.height(20.dp))
+                FeedbackBanner(onClick = onFeedbackBannerClick)
+            }
         }
         if (state.isLoadingMore) {
             item {

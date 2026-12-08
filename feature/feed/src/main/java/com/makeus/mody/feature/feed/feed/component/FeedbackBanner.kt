@@ -30,7 +30,8 @@ import com.makeus.mody.core.designsystem.theme.ModyTheme
 /**
  * 피드 카드 사이 "의견 남겨주세요" 배너(시안 개발 파일 129:3552).
  *
- * TODO(feed): 디자인만 있다 — 노출 위치·빈도·닫기 같은 규칙이 정해지면 피드 목록에 붙인다(기획 대기).
+ * 노출 규칙은 FeedState.showFeedbackBanner — 기록을 올린 그날, 이번 큰 버전에서 아직 의견을 안 보낸 사람에게
+ * 첫 카드 아래. 누르면 피드에서 바로 의견 보내기 시트가 뜬다.
  *
  * 시안 실측(354×62):
  * - 바탕 Main4, 테두리 Gray1, radius 8, 좌 12 · 우 10

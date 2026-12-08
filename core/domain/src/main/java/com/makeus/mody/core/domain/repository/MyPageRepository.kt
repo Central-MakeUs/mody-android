@@ -25,6 +25,12 @@ interface MyPageRepository {
     /** 모디에게 의견 보내기. [content] 는 앞뒤 공백을 지워 1~[FeedbackType.MAX_CONTENT_LENGTH] 자. */
     suspend fun sendFeedback(type: FeedbackType, content: String)
 
+    /**
+     * 피드 의견 배너를 띄워도 되는지. 지금 앱의 큰 버전(1.3 → 1.4)에서 아직 의견을 안 보냈으면 true.
+     * 보내면 [sendFeedback] 이 그 버전을 기억해, 다음 큰 버전이 될 때까지 다시 묻지 않는다.
+     */
+    suspend fun shouldShowFeedbackPrompt(): Boolean
+
     /** 프로필 설정 상세(이름·생년월일·로그인 수단). */
     suspend fun getProfileDetail(): ProfileDetail
 

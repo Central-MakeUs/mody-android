@@ -1,5 +1,6 @@
 package com.makeus.mody.feature.feed.feed.contract
 
+import com.makeus.mody.core.model.FeedbackType
 import com.makeus.mody.core.commonui.base.UiIntent
 import java.time.LocalDate
 
@@ -85,4 +86,19 @@ sealed class FeedIntent : UiIntent {
 
     /** 식사 기록 작성 */
     data object WriteMealClicked : FeedIntent()
+
+    /** 의견 배너 탭 → 의견 보내기 시트 */
+    data object FeedbackBannerClicked : FeedIntent()
+
+    /** 의견 시트 닫기 */
+    data object FeedbackSheetDismissed : FeedIntent()
+
+    /** 의견 시트 "의견 보내기" */
+    data class FeedbackSubmitted(val type: FeedbackType, val content: String) : FeedIntent()
+
+    /** 의견 전송 성공 토스트 소비 */
+    data object FeedbackNoticeShown : FeedIntent()
+
+    /** 의견 전송 실패 다이얼로그 소비 */
+    data object FeedbackErrorShown : FeedIntent()
 }

@@ -22,6 +22,24 @@ Play Console 업로드 권한이 CMC 계정에 있어 **업로드는 사람이 �
   versionCode 는 되돌릴 수 없다(낮은 값은 업로드 거부).
 - **versionName**: 사용자가 말한 값. 안 말했으면 변경 규모로 제안(기능 추가 = minor, 수정만 = patch)하고 확인받는다.
 
+## 1.5. Baseline profile 다시 뽑기 (출시마다)
+
+공식 권고가 "출시마다 새로 생성"이라 낡았는지 판단하지 않고 매번 한다. 프로필은 커밋된 파일이라
+**빌드 전에 main 에 머지돼 있어야** 2 단계 스크립트(HEAD == origin/main)를 통과한다.
+
+1. 사용자에게 실기기 연결을 요청한다. 측정용 빌드(release 서명)에서 **로그인된 상태**여야 피드 흐름이 녹화된다.
+   에뮬레이터는 녹화엔 써도 되지만 로그인이 안 돼 있으면 피드 흐름이 실패한다.
+2. `git switch -c perf/baseline-profile-<versionName> origin/main` 후 생성. `VERSION_CODE` 는 기기 설치본과 같게:
+   ```bash
+   VERSION_CODE=<기기 설치본> ./gradlew --no-daemon :app:generateReleaseBaselineProfile
+   ```
+   녹화 테스트가 실패하면(화면 구조가 바뀌어 셀렉터가 안 맞음) `baselineprofile/.../BaselineProfileGenerator.kt` 를
+   고친다. 로그인 화면 흐름이 앱 데이터를 지우므로 끝나면 기기는 로그아웃 상태다.
+3. `app/src/release/generated/baselineProfiles/` 변경을 커밋 → PR → 사용자 머지 후 2 단계로.
+   규칙 수(`wc -l`)가 이전보다 크게 줄었으면 녹화가 중간에 끊긴 것이니 커밋하지 말고 원인을 본다.
+
+기기가 없으면 **사용자에게 건너뛸지 묻는다.** 건너뛰어도 기존 프로필이 그대로 들어가 안 바뀐 코드는 효과가 유지된다.
+
 ## 2. 빌드 — 스크립트만 쓴다
 
 ```bash

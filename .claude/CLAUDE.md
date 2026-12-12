@@ -41,7 +41,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ```
 
 **Baseline profile**: 앱 시작 경로 프로필은 `app/src/release/generated/baselineProfiles/` 에 커밋돼
-release 빌드에 들어간다(일반 빌드는 기기 불필요). 시작 경로가 크게 바뀌면 기기를 연결해 다시 만든다.
+release 빌드에 들어간다(일반 빌드는 기기 불필요). **출시마다** 기기를 연결해 다시 만든다(공식 권고, 절차는 `release-build` 스킬 1.5).
 기기에 더 높은 versionCode 앱이 깔려 있으면 설치가 거부되니 같은 값으로 맞춘다.
 ```bash
 VERSION_CODE=<기기 설치본과 같게> ./gradlew --no-daemon :app:generateReleaseBaselineProfile \

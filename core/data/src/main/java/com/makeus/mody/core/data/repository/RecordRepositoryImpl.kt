@@ -14,6 +14,7 @@ import com.makeus.mody.core.network.upload.PresignedUploader
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
+import com.makeus.mody.core.domain.record.RecordCreatedSignal
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
@@ -23,6 +24,7 @@ class RecordRepositoryImpl @Inject constructor(
     @ApplicationContext private val context: Context,
     private val recordApi: RecordApi,
     private val presignedUploader: PresignedUploader,
+    private val recordCreatedSignal: RecordCreatedSignal,
     private val sessionRepository: SessionRepository,
 ) : RecordRepository {
 
@@ -55,7 +57,10 @@ class RecordRepositoryImpl @Inject constructor(
                 menu = menu,
                 imageCropRegion = cropRegion?.toDto(),
             ),
-        ).unwrapResult().recordId.also { countRecordCreated() }
+        ).unwrapResult().recordId.also {
+            recordCreatedSignal.notifyCreated()
+            countRecordCreated()
+        }
     }
 
     override suspend fun createExerciseRecord(
@@ -89,7 +94,10 @@ class RecordRepositoryImpl @Inject constructor(
                 exerciseDurationMinutes = durationMinutes,
                 imageCropRegion = cropRegion?.toDto(),
             ),
-        ).unwrapResult().recordId.also { countRecordCreated() }
+        ).unwrapResult().recordId.also {
+            recordCreatedSignal.notifyCreated()
+            countRecordCreated()
+        }
     }
 
     /** 별점 요청 시점용 누적 횟수. 기록은 이미 올라갔으니 세기 실패가 "기록 실패"로 보이면 안 된다. */

@@ -1,5 +1,6 @@
 package com.makeus.mody.feature.feed.feed.contract
 
+import com.makeus.mody.core.model.error.ErrorAlert
 import com.makeus.mody.core.commonui.base.UiState
 import com.makeus.mody.core.domain.feature.CommentFeature
 import com.makeus.mody.core.model.CropRegion
@@ -84,6 +85,26 @@ data class FeedState(
     val deleteTargetRecordId: Long? = null,
     val isDeleting: Boolean = false,
     val deleteError: String? = null,
+    // 의견 배너: 기록을 올리고 돌아왔을 때 켜지고, 다른 날짜로 가거나 날짜가 바뀌면 꺼진다(FeedViewModel).
+    val feedbackBannerActive: Boolean = false,
+    // 의견 보내기 시트 → 전송 중 → 성공 토스트 / 실패 다이얼로그
+    val showFeedbackSheet: Boolean = false,
+    val isSendingFeedback: Boolean = false,
+    val feedbackNotice: String? = null,
+    val feedbackError: ErrorAlert? = null,
 ) : UiState {
     val isEmpty: Boolean get() = feeds.isEmpty()
+
+    /**
+     * 피드 의견 배너를 붙일 카드 위치 — 가장 최근에 올린 내 기록(목록이 최신순이라 첫 내 카드) 바로 아래.
+     * 배너가 꺼져 있거나 목록에 내 기록이 없으면 null.
+     */
+    val feedbackBannerAfterIndex: Int?
+        get() = if (feedbackBannerActive && myMemberId != null) {
+            feeds.indexOfFirst { it.memberId == myMemberId }.takeIf { it >= 0 }
+        } else {
+            null
+        }
+
+    val showFeedbackBanner: Boolean get() = feedbackBannerAfterIndex != null
 }

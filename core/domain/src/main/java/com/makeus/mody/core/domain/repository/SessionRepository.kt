@@ -57,6 +57,16 @@ interface SessionRepository {
     /** 마지막 걸음 수 동기화 체크포인트. 없으면 null. */
     suspend fun getStepSyncCheckpoint(): StepSyncCheckpoint?
 
+    /** 의견을 한 번이라도 보냈는지. 보냈으면 피드 의견 배너를 다시 띄우지 않는다. */
+    suspend fun isFeedbackSent(): Boolean
+
+    suspend fun saveFeedbackSent()
+
+    /** [appVersionCode] 에서 피드 의견 배너를 띄운 횟수. 저장된 값이 다른 버전 것이면 0(업데이트하면 다시 센다). */
+    suspend fun getFeedbackBannerShownCount(appVersionCode: Long): Int
+
+    suspend fun saveFeedbackBannerShownCount(appVersionCode: Long, count: Int)
+
     /** 이 기기에서 기록을 올린 누적 횟수. 별점 요청 시점 판단용. */
     suspend fun getRecordCreatedCount(): Int
 

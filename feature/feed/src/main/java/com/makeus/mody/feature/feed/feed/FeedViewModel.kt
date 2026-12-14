@@ -3,6 +3,7 @@ package com.makeus.mody.feature.feed.feed
 import android.util.Log
 import androidx.lifecycle.viewModelScope
 import com.makeus.mody.core.commonui.base.BaseViewModel
+import com.makeus.mody.core.commonui.review.InAppReviewLauncher
 import com.makeus.mody.core.model.Group
 import com.makeus.mody.core.domain.analytics.AnalyticsEvent
 import com.makeus.mody.core.domain.analytics.AnalyticsLogger
@@ -49,6 +50,7 @@ class FeedViewModel @Inject constructor(
     private val myPageRepository: MyPageRepository,
     private val recordRepository: RecordRepository,
     private val unreadNotificationStore: UnreadNotificationStore,
+    private val inAppReviewLauncher: InAppReviewLauncher,
     private val analyticsLogger: AnalyticsLogger,
 ) : BaseViewModel<FeedState, FeedIntent>(FeedState()) {
 
@@ -79,6 +81,9 @@ class FeedViewModel @Inject constructor(
     /** 현재 날짜 피드의 다음 커서 (무한 스크롤). null 이면 더 없음. */
     private var feedsCursor: Long? = null
 
+    /** 별점 요청 진행 중 job. 재개가 겹쳐도 한 번만 요청하게 막는다. */
+    private var appReviewJob: Job? = null
+
     /** 날짜 연속 선택(주간 스와이프 등) 시 API 난사 방지용 디바운스 job. */
     private var selectDayJob: Job? = null
 
@@ -93,6 +98,26 @@ class FeedViewModel @Inject constructor(
         loadMyGroup()
         loadMyMemberId()
         observePendingGroupSelection()
+    }
+
+    /**
+     * 이 기기에서 기록을 [APP_REVIEW_RECORD_COUNT] 번 올렸으면 별점(Play 앱 내 리뷰)을 한 번 요청한다(기획: 최초 사용자
+     * 기록 3회). 기기당 한 번 — 요청을 넘긴 뒤에만 기억해, 실패하거나 Activity 가 없으면 다음 재개에 다시 본다.
+     * 사용자가 누른 동작이 아니라서 실패는 조용히 넘긴다.
+     */
+    private fun requestAppReviewIfDue() {
+        if (appReviewJob?.isActive == true) return
+        appReviewJob = viewModelScope.launch {
+            try {
+                if (sessionRepository.isAppReviewRequested()) return@launch
+                if (sessionRepository.getRecordCreatedCount() < APP_REVIEW_RECORD_COUNT) return@launch
+                if (inAppReviewLauncher.launch()) sessionRepository.saveAppReviewRequested()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "별점 요청 실패", e)
+            }
+        }
     }
 
     /** 내 memberId 조회 — 내 게시물엔 신고 메뉴를 숨기기 위한 판별값. 실패 시 null 유지(신고 메뉴 전체 미노출). */
@@ -120,6 +145,8 @@ class FeedViewModel @Inject constructor(
         when (intent) {
             is FeedIntent.ScreenResumed -> {
                 refresh()
+                // 기록을 올리고 돌아왔으면 별점 요청 시점인지 본다.
+                requestAppReviewIfDue()
                 // 알림함을 보고 돌아온 경우가 있어 재개마다 뱃지도 재조회.
                 viewModelScope.launch { unreadNotificationStore.refresh() }
             }
@@ -488,5 +515,8 @@ class FeedViewModel @Inject constructor(
     private companion object {
         val WEEKDAY_LABELS = listOf("일", "월", "화", "수", "목", "금", "토")
         const val TAG = "FeedViewModel"
+
+        /** 별점을 요청하는 누적 기록 횟수(기획: 기록 3번째). */
+        const val APP_REVIEW_RECORD_COUNT = 3
     }
 }

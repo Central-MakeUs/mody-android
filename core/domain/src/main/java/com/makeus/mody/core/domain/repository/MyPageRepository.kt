@@ -26,10 +26,18 @@ interface MyPageRepository {
     suspend fun sendFeedback(type: FeedbackType, content: String)
 
     /**
-     * 피드 의견 배너를 띄워도 되는지. 지금 앱의 큰 버전(1.3 → 1.4)에서 아직 의견을 안 보냈으면 true.
-     * 보내면 [sendFeedback] 이 그 버전을 기억해, 다음 큰 버전이 될 때까지 다시 묻지 않는다.
+     * 피드 의견 배너를 띄워도 되는지. 의견을 한 번도 안 보냈고, 지금 앱 버전에서 아직
+     * [FEEDBACK_BANNER_MAX_SHOWN] 번 안 띄웠으면 true. 보내면 [sendFeedback] 이 기억해 다시는 띄우지 않는다.
      */
     suspend fun shouldShowFeedbackPrompt(): Boolean
+
+    /** 피드 의견 배너를 한 번 띄웠다. 지금 앱 버전의 노출 횟수를 하나 올린다. */
+    suspend fun markFeedbackPromptShown()
+
+    companion object {
+        /** 업데이트(앱 버전)마다 피드 의견 배너를 띄우는 최대 횟수. */
+        const val FEEDBACK_BANNER_MAX_SHOWN = 3
+    }
 
     /** 프로필 설정 상세(이름·생년월일·로그인 수단). */
     suspend fun getProfileDetail(): ProfileDetail

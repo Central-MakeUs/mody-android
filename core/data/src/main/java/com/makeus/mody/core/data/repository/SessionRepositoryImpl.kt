@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.makeus.mody.core.data.cache.NotificationSettingsCache
@@ -39,7 +40,10 @@ class SessionRepositoryImpl @Inject constructor(
         val LAST_LOGIN_TYPE = stringPreferencesKey("last_login_type")
         val LAST_GROUP_ID = longPreferencesKey("last_group_id")
         val HEALTH_PERMISSION_ASKED = booleanPreferencesKey("health_permission_asked")
-        val FEEDBACK_SENT_VERSION = stringPreferencesKey("feedback_sent_version")
+        val FEEDBACK_SENT = booleanPreferencesKey("feedback_sent")
+        // 의견 배너 노출 횟수와 그 횟수를 센 앱 버전. 버전이 바뀌면(업데이트) 0 부터 다시 센다.
+        val FEEDBACK_BANNER_VERSION = longPreferencesKey("feedback_banner_version")
+        val FEEDBACK_BANNER_SHOWN = intPreferencesKey("feedback_banner_shown")
 
         // 걸음 수 동기화 체크포인트. 세 값이 한 묶음이라 하나라도 없으면 없는 것으로 본다.
         val STEP_SYNC_GROUP_ID = longPreferencesKey("step_sync_group_id")
@@ -107,11 +111,23 @@ class SessionRepositoryImpl @Inject constructor(
         safePreferences.map { it[Keys.LAST_GROUP_ID] }.first()
 
 
-    override suspend fun getFeedbackSentVersion(): String? =
-        safePreferences.map { it[Keys.FEEDBACK_SENT_VERSION] }.first()
+    override suspend fun isFeedbackSent(): Boolean =
+        safePreferences.map { it[Keys.FEEDBACK_SENT] ?: false }.first()
 
-    override suspend fun saveFeedbackSentVersion(version: String) {
-        dataStore.edit { it[Keys.FEEDBACK_SENT_VERSION] = version }
+    override suspend fun saveFeedbackSent() {
+        dataStore.edit { it[Keys.FEEDBACK_SENT] = true }
+    }
+
+    override suspend fun getFeedbackBannerShownCount(appVersionCode: Long): Int =
+        safePreferences.map { prefs ->
+            if (prefs[Keys.FEEDBACK_BANNER_VERSION] == appVersionCode) prefs[Keys.FEEDBACK_BANNER_SHOWN] ?: 0 else 0
+        }.first()
+
+    override suspend fun saveFeedbackBannerShownCount(appVersionCode: Long, count: Int) {
+        dataStore.edit {
+            it[Keys.FEEDBACK_BANNER_VERSION] = appVersionCode
+            it[Keys.FEEDBACK_BANNER_SHOWN] = count
+        }
     }
 
     override suspend fun saveHealthPermissionAsked() {
@@ -153,8 +169,10 @@ class SessionRepositoryImpl @Inject constructor(
             it.remove(Keys.STEP_SYNC_GROUP_ID)
             it.remove(Keys.STEP_SYNC_ANCHOR)
             it.remove(Keys.STEP_SYNC_THROUGH)
-            // 다른 계정으로 들어오면 그 사람은 아직 의견을 안 보냈다.
-            it.remove(Keys.FEEDBACK_SENT_VERSION)
+            // 다른 계정으로 들어오면 그 사람은 아직 의견을 안 보냈고 배너도 처음 본다.
+            it.remove(Keys.FEEDBACK_SENT)
+            it.remove(Keys.FEEDBACK_BANNER_VERSION)
+            it.remove(Keys.FEEDBACK_BANNER_SHOWN)
         }
         // 계정 전환 시 이전 사용자의 알림 설정 캐시가 노출되지 않게 함께 제거
         // (로그아웃/탈퇴/세션만료 모두 이 clear 를 지나므로 여기서 일괄 처리).

@@ -1,6 +1,7 @@
 package com.makeus.mody.core.data.repository
 
 import android.content.Context
+import androidx.core.content.pm.PackageInfoCompat
 import com.makeus.mody.core.data.cache.NotificationSettingsCache
 import com.makeus.mody.core.data.mapper.toDomain
 import com.makeus.mody.core.data.mapper.toItem
@@ -68,9 +69,8 @@ class MyPageRepositoryImpl @Inject constructor(
     override suspend fun sendFeedback(type: FeedbackType, content: String) {
         myPageApi.sendFeedback(MyPageFeedbackRequest(feedbackType = type.name, content = content.trim())).unwrapResult()
         // 전송은 이미 성공 — 기억 실패가 "전송 실패"로 보이면 안 된다(다음에 배너가 한 번 더 뜰 뿐).
-        val version = currentMajorMinor() ?: return
         try {
-            sessionRepository.saveFeedbackSentVersion(version)
+            sessionRepository.saveFeedbackSent()
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -78,14 +78,21 @@ class MyPageRepositoryImpl @Inject constructor(
     }
 
     override suspend fun shouldShowFeedbackPrompt(): Boolean {
-        val current = currentMajorMinor() ?: return false
-        return sessionRepository.getFeedbackSentVersion() != current
+        if (sessionRepository.isFeedbackSent()) return false
+        val version = currentVersionCode() ?: return false
+        return sessionRepository.getFeedbackBannerShownCount(version) < MyPageRepository.FEEDBACK_BANNER_MAX_SHOWN
     }
 
-    /** "1.3.2" → "1.3". 큰 버전이 바뀔 때만 다시 묻는다. 읽지 못하면 null(배너 안 띄움). */
-    private fun currentMajorMinor(): String? = runCatching {
-        context.packageManager.getPackageInfo(context.packageName, 0).versionName
-    }.getOrNull()?.split('.')?.takeIf { it.size >= 2 }?.let { "${it[0]}.${it[1]}" }
+    override suspend fun markFeedbackPromptShown() {
+        val version = currentVersionCode() ?: return
+        val shown = sessionRepository.getFeedbackBannerShownCount(version)
+        sessionRepository.saveFeedbackBannerShownCount(version, shown + 1)
+    }
+
+    /** 설치된 앱의 versionCode. 업데이트하면 바뀌어 배너 노출 횟수를 다시 센다. 읽지 못하면 null(배너 안 띄움). */
+    private fun currentVersionCode(): Long? = runCatching {
+        PackageInfoCompat.getLongVersionCode(context.packageManager.getPackageInfo(context.packageName, 0))
+    }.getOrNull()
 
     override suspend fun getProfileDetail(): ProfileDetail =
         myPageApi.getProfile().unwrapResult().toDomain()

@@ -13,6 +13,7 @@ import com.makeus.mody.core.domain.analytics.GroupEntryPoint
 import com.makeus.mody.core.domain.analytics.log
 import com.makeus.mody.core.domain.notification.PendingGroupSelectionHolder
 import com.makeus.mody.core.domain.notification.UnreadNotificationStore
+import com.makeus.mody.core.domain.record.RecordCreatedSignal
 import com.makeus.mody.core.domain.repository.FeedRepository
 import com.makeus.mody.core.domain.repository.GroupRepository
 import com.makeus.mody.core.domain.repository.MyPageRepository
@@ -51,6 +52,7 @@ class FeedViewModel @Inject constructor(
     private val myPageRepository: MyPageRepository,
     private val recordRepository: RecordRepository,
     private val unreadNotificationStore: UnreadNotificationStore,
+    private val recordCreatedSignal: RecordCreatedSignal,
     private val analyticsLogger: AnalyticsLogger,
 ) : BaseViewModel<FeedState, FeedIntent>(FeedState()) {
 
@@ -81,6 +83,12 @@ class FeedViewModel @Inject constructor(
     /** 현재 날짜 피드의 다음 커서 (무한 스크롤). null 이면 더 없음. */
     private var feedsCursor: Long? = null
 
+    /** 의견 배너를 띄운 날(기록을 올린 날). 이 날짜를 보고 있을 때만 배너가 산다. */
+    private var feedbackBannerDate: LocalDate? = null
+
+    /** 이번에 켠 배너를 노출 횟수에 셌는지. 배너가 실제로 화면에 붙은 첫 순간에 한 번만 센다. */
+    private var feedbackBannerCounted = false
+
     /** 날짜 연속 선택(주간 스와이프 등) 시 API 난사 방지용 디바운스 job. */
     private var selectDayJob: Job? = null
 
@@ -94,12 +102,18 @@ class FeedViewModel @Inject constructor(
         }
         loadMyGroup()
         loadMyMemberId()
-        loadFeedbackPrompt()
         observePendingGroupSelection()
     }
 
-    /** 의견 배너 자격(이번 큰 버전에서 아직 의견을 안 보냄). 실패하면 띄우지 않는다. */
-    private fun loadFeedbackPrompt() = viewModelScope.launch {
+    /**
+     * 기록을 올리고 돌아왔으면 의견 배너를 켠다(자격: 의견 미전송 + 이번 버전 노출 3회 미만, 실패하면 안 띄운다).
+     * 날짜가 바뀌었으면(자정을 넘김) 켜져 있던 배너를 끈다.
+     */
+    private fun checkFeedbackBanner() = viewModelScope.launch {
+        val today = LocalDate.now()
+        if (feedbackBannerDate != null && feedbackBannerDate != today) hideFeedbackBanner()
+        val createdOn = recordCreatedSignal.consume() ?: return@launch
+        if (createdOn != today || feedbackBannerDate == today) return@launch
         val eligible = try {
             myPageRepository.shouldShowFeedbackPrompt()
         } catch (e: CancellationException) {
@@ -107,7 +121,31 @@ class FeedViewModel @Inject constructor(
         } catch (_: Exception) {
             false
         }
-        setState { copy(feedbackPromptEligible = eligible) }
+        if (!eligible) return@launch
+        feedbackBannerDate = today
+        feedbackBannerCounted = false
+        setState { copy(feedbackBannerActive = selectedDate == today) }
+        countFeedbackBannerIfShown()
+    }
+
+    private fun hideFeedbackBanner() {
+        feedbackBannerDate = null
+        setState { copy(feedbackBannerActive = false) }
+    }
+
+    /** 배너가 실제로 붙었으면(내 기록이 목록에 있음) 노출 1회로 센다. 켤 때마다 한 번만. */
+    private fun countFeedbackBannerIfShown() {
+        if (feedbackBannerCounted || !currentState.showFeedbackBanner) return
+        feedbackBannerCounted = true
+        viewModelScope.launch {
+            // 세지 못하면 한 번 더 뜰 뿐이라 삼킨다.
+            try {
+                myPageRepository.markFeedbackPromptShown()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+            }
+        }
     }
 
     /** 배너에서 연 시트의 의견 전송. 성공하면 배너를 내리고 토스트, 실패하면 시트를 둔 채 다이얼로그. */
@@ -120,7 +158,7 @@ class FeedViewModel @Inject constructor(
                 copy(
                     isSendingFeedback = false,
                     showFeedbackSheet = false,
-                    feedbackPromptEligible = false,
+                    feedbackBannerActive = false,
                     feedbackNotice = "소중한 의견 감사해요!",
                 )
             }
@@ -134,7 +172,10 @@ class FeedViewModel @Inject constructor(
     /** 내 memberId 조회 — 내 게시물엔 신고 메뉴를 숨기기 위한 판별값. 실패 시 null 유지(신고 메뉴 전체 미노출). */
     private fun loadMyMemberId() = viewModelScope.launch {
         runCatching { myPageRepository.getProfile() }
-            .onSuccess { setState { copy(myMemberId = it.memberId) } }
+            .onSuccess {
+                setState { copy(myMemberId = it.memberId) }
+                countFeedbackBannerIfShown()
+            }
     }
 
     /**
@@ -156,8 +197,8 @@ class FeedViewModel @Inject constructor(
         when (intent) {
             is FeedIntent.ScreenResumed -> {
                 refresh()
-                // 마이페이지에서 의견을 보내고 돌아왔으면 배너를 내린다.
-                loadFeedbackPrompt()
+                // 기록을 올리고 돌아왔으면 의견 배너를 켠다.
+                checkFeedbackBanner()
                 // 알림함을 보고 돌아온 경우가 있어 재개마다 뱃지도 재조회.
                 viewModelScope.launch { unreadNotificationStore.refresh() }
             }
@@ -354,6 +395,11 @@ class FeedViewModel @Inject constructor(
     /** 날짜 탭 연속 변경(주간 스와이프 등) 시 매 탭마다 조회하지 않도록 300ms 디바운스. */
     private fun selectDay(date: LocalDate) {
         selectedDate = date
+        // 의견 배너는 다른 날짜로 가면 사라진다(돌아와도 다시 안 뜬다). 기록을 올릴 때 다른 날짜를 보고 있었다면
+        // 아직 꺼 둔 상태라, 그날(오늘)로 오면 켠다.
+        feedbackBannerDate?.let { bannerDate ->
+            if (date == bannerDate) setState { copy(feedbackBannerActive = true) } else hideFeedbackBanner()
+        }
         // 캘린더상 기록 없는(불 꺼진) 날: 스켈레톤 대신 빈 화면 즉시 + 백그라운드 조용히 조회.
         // 기록 있거나(true) 미상(null)인 날: 탭 즉시 스켈레톤(디바운스 대기 동안 이전 피드 안 남게).
         val hasRecord = recordDates[date] != false
@@ -394,9 +440,9 @@ class FeedViewModel @Inject constructor(
                         feeds = page.records.map { it.toFeedCardUi() },
                         isLoading = false,
                         hasMoreFeeds = feedsCursor != null,
-                        isTodaySelected = date == LocalDate.now(),
                     )
                 }
+                countFeedbackBannerIfShown()
             }
             .onFailure {
                 if (date != selectedDate) return@onFailure

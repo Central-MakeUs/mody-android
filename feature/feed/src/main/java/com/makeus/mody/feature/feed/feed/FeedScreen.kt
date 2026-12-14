@@ -345,8 +345,8 @@ private fun FeedList(
                 onReportClick = { onReportClick(card.id) }.takeIf { isOthers },
                 onDeleteClick = { onDeleteClick(card.id) }.takeIf { isMine },
             )
-            // 의견 배너(시안 129:3528): 첫 카드 바로 아래. 노출 조건은 FeedState.showFeedbackBanner.
-            if (index == 0 && state.showFeedbackBanner) {
+            // 의견 배너(시안 129:3528): 가장 최근 내 기록 바로 아래. 위치·노출은 FeedState.feedbackBannerAfterIndex.
+            if (index == state.feedbackBannerAfterIndex) {
                 Spacer(modifier = Modifier.height(20.dp))
                 FeedbackBanner(onClick = onFeedbackBannerClick)
             }

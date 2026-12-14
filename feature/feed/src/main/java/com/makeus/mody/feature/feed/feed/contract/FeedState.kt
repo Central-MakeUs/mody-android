@@ -85,9 +85,8 @@ data class FeedState(
     val deleteTargetRecordId: Long? = null,
     val isDeleting: Boolean = false,
     val deleteError: String? = null,
-    // 의견 배너: 지금 보는 날짜가 오늘인지 + 이번 큰 버전에서 아직 의견을 안 보냈는지.
-    val isTodaySelected: Boolean = true,
-    val feedbackPromptEligible: Boolean = false,
+    // 의견 배너: 기록을 올리고 돌아왔을 때 켜지고, 다른 날짜로 가거나 날짜가 바뀌면 꺼진다(FeedViewModel).
+    val feedbackBannerActive: Boolean = false,
     // 의견 보내기 시트 → 전송 중 → 성공 토스트 / 실패 다이얼로그
     val showFeedbackSheet: Boolean = false,
     val isSendingFeedback: Boolean = false,
@@ -97,9 +96,15 @@ data class FeedState(
     val isEmpty: Boolean get() = feeds.isEmpty()
 
     /**
-     * 피드 의견 배너 노출. 정책: 기록을 올린 그날(오늘 피드에 내 글이 있을 때)만, 이번 큰 버전에서
-     * 아직 의견을 안 보낸 사람에게. 첫 카드 아래에 둔다.
+     * 피드 의견 배너를 붙일 카드 위치 — 가장 최근에 올린 내 기록(목록이 최신순이라 첫 내 카드) 바로 아래.
+     * 배너가 꺼져 있거나 목록에 내 기록이 없으면 null.
      */
-    val showFeedbackBanner: Boolean
-        get() = feedbackPromptEligible && isTodaySelected && myMemberId != null && feeds.any { it.memberId == myMemberId }
+    val feedbackBannerAfterIndex: Int?
+        get() = if (feedbackBannerActive && myMemberId != null) {
+            feeds.indexOfFirst { it.memberId == myMemberId }.takeIf { it >= 0 }
+        } else {
+            null
+        }
+
+    val showFeedbackBanner: Boolean get() = feedbackBannerAfterIndex != null
 }

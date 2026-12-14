@@ -29,9 +29,12 @@ if [[ "$HEAD_SHA" != "$MAIN_SHA" ]]; then
   exit 1
 fi
 # gradle/libs.versions.toml 같은 로컬 실험 변경이 섞이면 main 과 다른 바이너리가 나온다.
-if [[ -n "$(git status --porcelain --untracked-files=no)" ]]; then
-  echo "✗ 커밋 안 된 변경이 있다(아래). stash 하거나 정리한 뒤 다시:" >&2
-  git status --short --untracked-files=no >&2
+# 추적 안 되는 새 소스 파일도 release 컴파일에 들어가므로 같이 막는다. ignore 된 것(local.properties·서명 파일)은
+# 그대로 두고, 빌드에 안 들어가는 문서(docs/, *.md)만 봐준다.
+DIRTY="$(git status --porcelain --untracked-files=all | grep -vE '^\?\? (docs/|.*\.md$)' || true)"
+if [[ -n "$DIRTY" ]]; then
+  echo "✗ 커밋 안 된 변경·새 파일이 있다(아래). git stash -u 하거나 정리한 뒤 다시:" >&2
+  printf '%s\n' "$DIRTY" >&2
   exit 1
 fi
 
@@ -75,7 +78,9 @@ if errors:
     sys.exit(1)
 PY
 
-SIGNER="$(keytool -printcert -jarfile "$AAB" 2>/dev/null | grep -m1 -E '^(Owner|소유자):' || true)"
+# keytool 출력 라벨은 로케일을 따른다(독일어면 "Eigentümer:") — 영어로 고정해 파싱한다.
+SIGNER="$(keytool -J-Duser.language=en -J-Duser.country=US -printcert -jarfile "$AAB" 2>/dev/null \
+  | grep -m1 -E '^Owner:' || true)"
 echo "  서명: ${SIGNER:-?}"
 if [[ -z "$SIGNER" || "$SIGNER" == *"Android Debug"* ]]; then
   echo "✗ 서명이 없거나 debug 키다. local.properties 의 SIGNING_* 확인." >&2
@@ -85,4 +90,5 @@ fi
 OUT="$HOME/Downloads/mody-$NAME-$CODE.aab"
 cp "$AAB" "$OUT"
 echo "✓ $OUT ($(du -h "$OUT" | cut -f1), sha256 $(shasum -a 256 "$OUT" | cut -c1-12)…)"
-echo "  커밋 ${HEAD_SHA:0:7} — Play 업로드 후 태그: git tag -a v$NAME ${HEAD_SHA:0:7} -m \"versionCode: $CODE\""
+echo "  커밋 ${HEAD_SHA:0:7} — Play 업로드 후 태그(메시지 = 출시 노트 + 마지막 줄 versionCode: $CODE):"
+echo "    git tag -a v$NAME ${HEAD_SHA:0:7} -F <노트 파일>   # release-build 스킬 4단계"

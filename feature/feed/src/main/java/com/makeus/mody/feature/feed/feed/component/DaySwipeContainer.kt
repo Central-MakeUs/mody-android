@@ -16,18 +16,17 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.abs
 import kotlinx.coroutines.launch
 
-/** 날짜가 넘어가는 가로 이동 거리. 세로 스크롤 중 살짝 비껴간 손가락으로는 안 넘어가게 넉넉히 둔다. */
-private val SWIPE_THRESHOLD = 72.dp
+/** 날짜가 넘어가는 가로 이동 거리. 날짜 칸을 누르다 살짝 미끄러진 정도로는 안 넘어가게 칸 폭(약 57dp)쯤으로 둔다. */
+private val SWIPE_THRESHOLD = 56.dp
 
-/** 끄는 동안 콘텐츠가 손가락을 따라오는 비율. 1 이면 그대로 따라와 화면이 넘어가는 것처럼 보여 줄인다. */
+/** 끄는 동안 캘린더가 손가락을 따라오는 비율. 1 이면 주 전체가 넘어가는 것처럼 보여 줄인다. */
 private const val DRAG_FOLLOW = 0.25f
 
 /**
- * 피드 영역 가로 스와이프로 날짜를 넘긴다. 왼쪽으로 밀면 다음 날, 오른쪽으로 밀면 전날([onSwipe] 의 인자가
- * 다음 날이면 true). 끄는 동안 콘텐츠가 살짝 따라오고, 놓으면 제자리로 돌아온다.
+ * 주간 캘린더를 가로로 밀어 날짜를 하루씩 넘긴다. 왼쪽으로 밀면 다음 날, 오른쪽으로 밀면 전날([onSwipe] 의
+ * 인자가 다음 날이면 true). 끄는 동안 캘린더가 살짝 따라오고, 놓으면 제자리로 돌아온다.
  *
- * 가로 터치 슬롭을 넘어야 잡으므로 목록의 세로 스크롤·카드 탭과 겹치지 않는다. 미래 날짜 막기 같은
- * 판단은 ViewModel 이 한다.
+ * 가로 터치 슬롭을 넘어야 잡으므로 날짜 칸 탭과 겹치지 않는다. 미래 날짜 막기 같은 판단은 ViewModel 이 한다.
  */
 @Composable
 internal fun DaySwipeContainer(

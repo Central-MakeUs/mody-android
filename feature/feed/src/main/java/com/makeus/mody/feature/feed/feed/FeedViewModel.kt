@@ -86,6 +86,12 @@ class FeedViewModel @Inject constructor(
     /** 의견 배너를 띄운 날(기록을 올린 날). 이 날짜를 보고 있을 때만 배너가 산다. */
     private var feedbackBannerDate: LocalDate? = null
 
+    /**
+     * 배너 판단 세대. 판단·전송이 서로 다른 코루틴이라, 늦게 끝난 판단이 그 사이 성공한 전송("다시 안 띄움")을
+     * 덮어쓰지 않게 시작할 때 값을 잡고 반영 직전에 비교한다. 전송 성공·새 판단마다 올린다.
+     */
+    private var feedbackBannerGeneration = 0
+
     /** 이번에 켠 배너를 노출 횟수에 셌는지. 배너가 실제로 화면에 붙은 첫 순간에 한 번만 센다. */
     private var feedbackBannerCounted = false
 
@@ -110,8 +116,21 @@ class FeedViewModel @Inject constructor(
      * 날짜가 바뀌었으면(자정을 넘김) 켜져 있던 배너를 끈다.
      */
     private fun checkFeedbackBanner() = viewModelScope.launch {
+        val generation = ++feedbackBannerGeneration
         val today = LocalDate.now()
         if (feedbackBannerDate != null && feedbackBannerDate != today) hideFeedbackBanner()
+        // 마이페이지에서 의견을 보내고 탭으로 돌아왔으면(같은 ViewModel) 떠 있던 배너를 내린다.
+        if (feedbackBannerDate != null) {
+            val sent = try {
+                myPageRepository.hasSentFeedback()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                false
+            }
+            if (generation != feedbackBannerGeneration) return@launch
+            if (sent) hideFeedbackBanner()
+        }
         val createdOn = recordCreatedSignal.consume() ?: return@launch
         if (createdOn != today || feedbackBannerDate == today) return@launch
         val eligible = try {
@@ -121,7 +140,7 @@ class FeedViewModel @Inject constructor(
         } catch (_: Exception) {
             false
         }
-        if (!eligible) return@launch
+        if (!eligible || generation != feedbackBannerGeneration) return@launch
         feedbackBannerDate = today
         feedbackBannerCounted = false
         setState { copy(feedbackBannerActive = selectedDate == today) }
@@ -154,11 +173,13 @@ class FeedViewModel @Inject constructor(
         setState { copy(isSendingFeedback = true) }
         try {
             myPageRepository.sendFeedback(type, content)
+            // 진행 중이던 배너 판단이 늦게 끝나도 다시 켜지 않게, 날짜 배정까지 지운다(오늘 칸을 눌러도 안 켜진다).
+            feedbackBannerGeneration++
+            hideFeedbackBanner()
             setState {
                 copy(
                     isSendingFeedback = false,
                     showFeedbackSheet = false,
-                    feedbackBannerActive = false,
                     feedbackNotice = "소중한 의견 감사해요!",
                 )
             }

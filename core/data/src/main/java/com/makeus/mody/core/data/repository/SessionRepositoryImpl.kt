@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.makeus.mody.core.data.cache.NotificationSettingsCache
@@ -39,6 +40,9 @@ class SessionRepositoryImpl @Inject constructor(
         val LAST_LOGIN_TYPE = stringPreferencesKey("last_login_type")
         val LAST_GROUP_ID = longPreferencesKey("last_group_id")
         val HEALTH_PERMISSION_ASKED = booleanPreferencesKey("health_permission_asked")
+        // 별점 요청: 기기 기준이라 로그아웃(clear)해도 지우지 않는다.
+        val RECORD_CREATED_COUNT = intPreferencesKey("record_created_count")
+        val APP_REVIEW_REQUESTED = booleanPreferencesKey("app_review_requested")
 
         // 걸음 수 동기화 체크포인트. 세 값이 한 묶음이라 하나라도 없으면 없는 것으로 본다.
         val STEP_SYNC_GROUP_ID = longPreferencesKey("step_sync_group_id")
@@ -105,6 +109,20 @@ class SessionRepositoryImpl @Inject constructor(
     override suspend fun getLastGroupId(): Long? =
         safePreferences.map { it[Keys.LAST_GROUP_ID] }.first()
 
+
+    override suspend fun getRecordCreatedCount(): Int =
+        safePreferences.map { it[Keys.RECORD_CREATED_COUNT] ?: 0 }.first()
+
+    override suspend fun incrementRecordCreatedCount() {
+        dataStore.edit { it[Keys.RECORD_CREATED_COUNT] = (it[Keys.RECORD_CREATED_COUNT] ?: 0) + 1 }
+    }
+
+    override suspend fun isAppReviewRequested(): Boolean =
+        safePreferences.map { it[Keys.APP_REVIEW_REQUESTED] ?: false }.first()
+
+    override suspend fun saveAppReviewRequested() {
+        dataStore.edit { it[Keys.APP_REVIEW_REQUESTED] = true }
+    }
 
     override suspend fun saveHealthPermissionAsked() {
         dataStore.edit { it[Keys.HEALTH_PERMISSION_ASKED] = true }

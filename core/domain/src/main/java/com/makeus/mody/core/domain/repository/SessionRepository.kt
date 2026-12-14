@@ -57,6 +57,16 @@ interface SessionRepository {
     /** 마지막 걸음 수 동기화 체크포인트. 없으면 null. */
     suspend fun getStepSyncCheckpoint(): StepSyncCheckpoint?
 
+    /** 이 기기에서 기록을 올린 누적 횟수. 별점 요청 시점 판단용. */
+    suspend fun getRecordCreatedCount(): Int
+
+    suspend fun incrementRecordCreatedCount()
+
+    /** 별점(앱 내 리뷰)을 이미 요청했는지. 기기당 한 번만 요청한다. */
+    suspend fun isAppReviewRequested(): Boolean
+
+    suspend fun saveAppReviewRequested()
+
     /** 로그아웃 등 세션 초기화(토큰 + 상태 제거). */
     suspend fun clear()
 }

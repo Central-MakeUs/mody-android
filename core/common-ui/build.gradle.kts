@@ -21,4 +21,7 @@ dependencies {
 
     // Health Connect 설정 화면 액션 상수만 사용.
     implementation(libs.androidx.health.connect)
+
+    // 앱 내 별점 요청(InAppReviewLauncher). 공개 시그니처에 Play 타입이 드러나지 않아 implementation.
+    implementation(libs.play.review.ktx)
 }

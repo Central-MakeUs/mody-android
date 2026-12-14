@@ -25,6 +25,20 @@ interface MyPageRepository {
     /** 모디에게 의견 보내기. [content] 는 앞뒤 공백을 지워 1~[FeedbackType.MAX_CONTENT_LENGTH] 자. */
     suspend fun sendFeedback(type: FeedbackType, content: String)
 
+    /**
+     * 피드 의견 배너를 띄워도 되는지. 의견을 한 번도 안 보냈고, 지금 앱 버전에서 아직
+     * [FEEDBACK_BANNER_MAX_SHOWN] 번 안 띄웠으면 true. 보내면 [sendFeedback] 이 기억해 다시는 띄우지 않는다.
+     */
+    suspend fun shouldShowFeedbackPrompt(): Boolean
+
+    /** 피드 의견 배너를 한 번 띄웠다. 지금 앱 버전의 노출 횟수를 하나 올린다. */
+    suspend fun markFeedbackPromptShown()
+
+    companion object {
+        /** 업데이트(앱 버전)마다 피드 의견 배너를 띄우는 최대 횟수. */
+        const val FEEDBACK_BANNER_MAX_SHOWN = 3
+    }
+
     /** 프로필 설정 상세(이름·생년월일·로그인 수단). */
     suspend fun getProfileDetail(): ProfileDetail
 

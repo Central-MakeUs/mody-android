@@ -13,6 +13,7 @@ import com.makeus.mody.core.network.upload.PresignedUploader
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
+import com.makeus.mody.core.domain.record.RecordCreatedSignal
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -21,6 +22,7 @@ class RecordRepositoryImpl @Inject constructor(
     @ApplicationContext private val context: Context,
     private val recordApi: RecordApi,
     private val presignedUploader: PresignedUploader,
+    private val recordCreatedSignal: RecordCreatedSignal,
 ) : RecordRepository {
 
     override suspend fun createMealRecord(
@@ -52,7 +54,7 @@ class RecordRepositoryImpl @Inject constructor(
                 menu = menu,
                 imageCropRegion = cropRegion?.toDto(),
             ),
-        ).unwrapResult().recordId
+        ).unwrapResult().recordId.also { recordCreatedSignal.notifyCreated() }
     }
 
     override suspend fun createExerciseRecord(
@@ -86,7 +88,7 @@ class RecordRepositoryImpl @Inject constructor(
                 exerciseDurationMinutes = durationMinutes,
                 imageCropRegion = cropRegion?.toDto(),
             ),
-        ).unwrapResult().recordId
+        ).unwrapResult().recordId.also { recordCreatedSignal.notifyCreated() }
     }
 
     // 실패를 삼키지 않는다 — 지워진 줄 알고 화면을 닫으면 다음 진입에 되살아난 것처럼 보인다.

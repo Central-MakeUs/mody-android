@@ -31,6 +31,9 @@ interface MyPageRepository {
      */
     suspend fun shouldShowFeedbackPrompt(): Boolean
 
+    /** 의견을 한 번이라도 보냈는지. 떠 있는 배너를 내릴지 볼 때 쓴다(노출 횟수와 무관). */
+    suspend fun hasSentFeedback(): Boolean
+
     /** 피드 의견 배너를 한 번 띄웠다. 지금 앱 버전의 노출 횟수를 하나 올린다. */
     suspend fun markFeedbackPromptShown()
 

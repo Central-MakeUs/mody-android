@@ -648,6 +648,26 @@ private fun FeedContentListPreview() {
     }
 }
 
+/** 의견 배너: 기록을 막 올린 상태 — 가장 최근 내 기록(첫 내 카드) 바로 아래. */
+@Preview(name = "Feed - 의견 배너", showBackground = true, widthDp = 402, heightDp = 874)
+@Composable
+private fun FeedContentFeedbackBannerPreview() {
+    ModyTheme {
+        FeedContent(
+            state = PREVIEW_BASE_STATE.copy(
+                feeds = listOf(
+                    PREVIEW_FEEDS[1].copy(id = 10, memberId = PREVIEW_MY_MEMBER_ID, authorName = "버디"),
+                ) + PREVIEW_FEEDS,
+                myMemberId = PREVIEW_MY_MEMBER_ID,
+                feedbackBannerActive = true,
+            ),
+            onIntent = {},
+        )
+    }
+}
+
+private const val PREVIEW_MY_MEMBER_ID = 7L
+
 /** 빈 상태. */
 @Preview(name = "Feed - 빈 상태", showBackground = true, widthDp = 402, heightDp = 874)
 @Composable

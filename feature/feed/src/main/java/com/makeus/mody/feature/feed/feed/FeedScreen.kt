@@ -52,6 +52,7 @@ import com.makeus.mody.core.designsystem.component.ModyToastType
 import com.makeus.mody.core.designsystem.icon.ModyIcons
 import com.makeus.mody.core.designsystem.theme.ModyTheme
 import com.makeus.mody.feature.feed.R
+import com.makeus.mody.feature.feed.feed.component.DaySwipeContainer
 import com.makeus.mody.feature.feed.feed.component.FeedCard
 import com.makeus.mody.feature.feed.feed.component.FeedSkeletonList
 import com.makeus.mody.feature.feed.feed.component.FeedWeekSection
@@ -113,32 +114,39 @@ private fun FeedContent(
                 onDaySelected = { date -> onIntent(FeedIntent.DaySelected(date)) },
             )
 
-            if (state.isLoading) {
-                // 날짜 전환/첫 로드 중: 개수 모르므로 고정 스켈레톤으로 대기(체감 지연 완화).
-                FeedSkeletonList(modifier = Modifier.weight(1f))
-            } else if (state.isEmpty) {
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                        // 떠 있는 하단 탭 바 위 영역에서 가운데 — 안 빼면 버튼이 바 밑으로 내려간다.
-                        .padding(bottom = LocalBottomBarInset.current),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    FeedEmptyContent(
-                        onPokeClick = { onIntent(FeedIntent.PokeClicked) },
+            // 피드 영역 가로 스와이프로 하루 앞/뒤(스켈레톤·빈 화면에서도).
+            DaySwipeContainer(
+                onSwipe = { toNextDay -> onIntent(FeedIntent.DaySwiped(toNextDay)) },
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+            ) {
+                if (state.isLoading) {
+                    // 날짜 전환/첫 로드 중: 개수 모르므로 고정 스켈레톤으로 대기(체감 지연 완화).
+                    FeedSkeletonList(modifier = Modifier.fillMaxSize())
+                } else if (state.isEmpty) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            // 떠 있는 하단 탭 바 위 영역에서 가운데 — 안 빼면 버튼이 바 밑으로 내려간다.
+                            .padding(bottom = LocalBottomBarInset.current),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        FeedEmptyContent(
+                            onPokeClick = { onIntent(FeedIntent.PokeClicked) },
+                        )
+                    }
+                } else {
+                    FeedList(
+                        state = state,
+                        onFeedbackBannerClick = { onIntent(FeedIntent.FeedbackBannerClicked) },
+                        onCardClick = { id -> onIntent(FeedIntent.FeedCardClicked(id)) },
+                        onReportClick = { id -> onIntent(FeedIntent.ReportClicked(id)) },
+                        onDeleteClick = { id -> onIntent(FeedIntent.DeleteClicked(id)) },
+                        onLoadMore = { onIntent(FeedIntent.LoadMoreFeeds) },
+                        modifier = Modifier.fillMaxSize(),
                     )
                 }
-            } else {
-                FeedList(
-                    state = state,
-                    onFeedbackBannerClick = { onIntent(FeedIntent.FeedbackBannerClicked) },
-                    onCardClick = { id -> onIntent(FeedIntent.FeedCardClicked(id)) },
-                    onReportClick = { id -> onIntent(FeedIntent.ReportClicked(id)) },
-                    onDeleteClick = { id -> onIntent(FeedIntent.DeleteClicked(id)) },
-                    onLoadMore = { onIntent(FeedIntent.LoadMoreFeeds) },
-                    modifier = Modifier.weight(1f),
-                )
             }
         }
         // 신고·삭제 확정 후 응답 대기(확인 다이얼로그는 확정 즉시 닫힌다).

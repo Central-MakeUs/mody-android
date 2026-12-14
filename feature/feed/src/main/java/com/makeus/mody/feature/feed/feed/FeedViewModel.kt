@@ -205,6 +205,7 @@ class FeedViewModel @Inject constructor(
             is FeedIntent.PrevWeekClicked -> moveWeek(-1)
             is FeedIntent.NextWeekClicked -> moveWeek(1)
             is FeedIntent.DaySelected -> selectDay(intent.date)
+            is FeedIntent.DaySwiped -> swipeDay(intent.toNextDay)
 
             is FeedIntent.FabClicked -> setState { copy(isFabExpanded = !isFabExpanded) }
             is FeedIntent.FabDismissed -> setState { copy(isFabExpanded = false) }
@@ -387,6 +388,22 @@ class FeedViewModel @Inject constructor(
             )
         }
         loadCalendar()
+    }
+
+    /**
+     * 스와이프로 하루 앞/뒤. 오늘 이후로는 못 간다. 주를 넘어가면 주간 스트립도 그 주로 옮긴다.
+     * 실제 조회는 탭과 같은 selectDay(디바운스) — 연속으로 밀어도 마지막 날만 불러온다.
+     */
+    private fun swipeDay(toNextDay: Boolean) {
+        val date = selectedDate.plusDays(if (toNextDay) 1 else -1)
+        if (date.isAfter(LocalDate.now())) return
+        val week = sundayOf(date)
+        if (week != weekStart) {
+            weekStart = week
+            setState { copy(weekLabel = formatWeekLabel(weekStart), canGoNextWeek = canGoNextWeek()) }
+            loadCalendar()
+        }
+        selectDay(date)
     }
 
     /** 이번 주 시작(일요일)보다 이전 주만 다음 주 이동 허용. */

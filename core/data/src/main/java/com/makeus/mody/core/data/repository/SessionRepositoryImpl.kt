@@ -44,6 +44,9 @@ class SessionRepositoryImpl @Inject constructor(
         // 의견 배너 노출 횟수와 그 횟수를 센 앱 버전. 버전이 바뀌면(업데이트) 0 부터 다시 센다.
         val FEEDBACK_BANNER_VERSION = longPreferencesKey("feedback_banner_version")
         val FEEDBACK_BANNER_SHOWN = intPreferencesKey("feedback_banner_shown")
+        // 별점 요청: 기기 기준이라 로그아웃(clear)해도 지우지 않는다.
+        val RECORD_CREATED_COUNT = intPreferencesKey("record_created_count")
+        val APP_REVIEW_REQUESTED = booleanPreferencesKey("app_review_requested")
 
         // 걸음 수 동기화 체크포인트. 세 값이 한 묶음이라 하나라도 없으면 없는 것으로 본다.
         val STEP_SYNC_GROUP_ID = longPreferencesKey("step_sync_group_id")
@@ -128,6 +131,20 @@ class SessionRepositoryImpl @Inject constructor(
             it[Keys.FEEDBACK_BANNER_VERSION] = appVersionCode
             it[Keys.FEEDBACK_BANNER_SHOWN] = count
         }
+    }
+
+    override suspend fun getRecordCreatedCount(): Int =
+        safePreferences.map { it[Keys.RECORD_CREATED_COUNT] ?: 0 }.first()
+
+    override suspend fun incrementRecordCreatedCount() {
+        dataStore.edit { it[Keys.RECORD_CREATED_COUNT] = (it[Keys.RECORD_CREATED_COUNT] ?: 0) + 1 }
+    }
+
+    override suspend fun isAppReviewRequested(): Boolean =
+        safePreferences.map { it[Keys.APP_REVIEW_REQUESTED] ?: false }.first()
+
+    override suspend fun saveAppReviewRequested() {
+        dataStore.edit { it[Keys.APP_REVIEW_REQUESTED] = true }
     }
 
     override suspend fun saveHealthPermissionAsked() {

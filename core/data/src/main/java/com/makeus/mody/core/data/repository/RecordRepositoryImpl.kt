@@ -5,6 +5,7 @@ import android.net.Uri
 import com.makeus.mody.core.data.upload.uriUploadBody
 import com.makeus.mody.core.model.CropRegion
 import com.makeus.mody.core.domain.repository.RecordRepository
+import com.makeus.mody.core.domain.repository.SessionRepository
 import com.makeus.mody.core.network.api.RecordApi
 import com.makeus.mody.core.network.model.record.ImageCropRegionDto
 import com.makeus.mody.core.network.model.record.RecordCreateRequest
@@ -16,6 +17,7 @@ import java.time.format.DateTimeFormatter
 import com.makeus.mody.core.domain.record.RecordCreatedSignal
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CancellationException
 
 @Singleton
 class RecordRepositoryImpl @Inject constructor(
@@ -23,6 +25,7 @@ class RecordRepositoryImpl @Inject constructor(
     private val recordApi: RecordApi,
     private val presignedUploader: PresignedUploader,
     private val recordCreatedSignal: RecordCreatedSignal,
+    private val sessionRepository: SessionRepository,
 ) : RecordRepository {
 
     override suspend fun createMealRecord(
@@ -54,7 +57,10 @@ class RecordRepositoryImpl @Inject constructor(
                 menu = menu,
                 imageCropRegion = cropRegion?.toDto(),
             ),
-        ).unwrapResult().recordId.also { recordCreatedSignal.notifyCreated() }
+        ).unwrapResult().recordId.also {
+            recordCreatedSignal.notifyCreated()
+            countRecordCreated()
+        }
     }
 
     override suspend fun createExerciseRecord(
@@ -88,7 +94,20 @@ class RecordRepositoryImpl @Inject constructor(
                 exerciseDurationMinutes = durationMinutes,
                 imageCropRegion = cropRegion?.toDto(),
             ),
-        ).unwrapResult().recordId.also { recordCreatedSignal.notifyCreated() }
+        ).unwrapResult().recordId.also {
+            recordCreatedSignal.notifyCreated()
+            countRecordCreated()
+        }
+    }
+
+    /** 별점 요청 시점용 누적 횟수. 기록은 이미 올라갔으니 세기 실패가 "기록 실패"로 보이면 안 된다. */
+    private suspend fun countRecordCreated() {
+        try {
+            sessionRepository.incrementRecordCreatedCount()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+        }
     }
 
     // 실패를 삼키지 않는다 — 지워진 줄 알고 화면을 닫으면 다음 진입에 되살아난 것처럼 보인다.

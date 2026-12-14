@@ -52,6 +52,7 @@ import com.makeus.mody.core.designsystem.component.ModyToastType
 import com.makeus.mody.core.designsystem.icon.ModyIcons
 import com.makeus.mody.core.designsystem.theme.ModyTheme
 import com.makeus.mody.feature.feed.R
+import com.makeus.mody.feature.feed.feed.component.DaySwipeContainer
 import com.makeus.mody.feature.feed.feed.component.FeedCard
 import com.makeus.mody.feature.feed.feed.component.FeedSkeletonList
 import com.makeus.mody.feature.feed.feed.component.FeedWeekSection
@@ -104,14 +105,17 @@ private fun FeedContent(
                 groupName = state.groupName,
                 onClick = { onIntent(FeedIntent.GroupSelectorClicked) },
             )
-            FeedWeekSection(
-                weekLabel = state.weekLabel,
-                weekDays = state.weekDays,
-                canGoNextWeek = state.canGoNextWeek,
-                onPrevWeek = { onIntent(FeedIntent.PrevWeekClicked) },
-                onNextWeek = { onIntent(FeedIntent.NextWeekClicked) },
-                onDaySelected = { date -> onIntent(FeedIntent.DaySelected(date)) },
-            )
+            // 주간 캘린더를 가로로 밀면 하루 앞/뒤.
+            DaySwipeContainer(onSwipe = { toNextDay -> onIntent(FeedIntent.DaySwiped(toNextDay)) }) {
+                FeedWeekSection(
+                    weekLabel = state.weekLabel,
+                    weekDays = state.weekDays,
+                    canGoNextWeek = state.canGoNextWeek,
+                    onPrevWeek = { onIntent(FeedIntent.PrevWeekClicked) },
+                    onNextWeek = { onIntent(FeedIntent.NextWeekClicked) },
+                    onDaySelected = { date -> onIntent(FeedIntent.DaySelected(date)) },
+                )
+            }
 
             if (state.isLoading) {
                 // 날짜 전환/첫 로드 중: 개수 모르므로 고정 스켈레톤으로 대기(체감 지연 완화).

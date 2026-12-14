@@ -11,15 +11,28 @@ description: >
 Play Console 업로드 권한이 CMC 계정에 있어 **업로드는 사람이 한다.** 이 스킬은 그 직전까지 —
 서명된 AAB 와 출시노트 초안 — 를 만든다. 순서를 바꾸지 않는다.
 
+## 0. 수동 빌드가 맞는 경로인지
+
+```bash
+gh variable get PLAY_UPLOAD_ENABLED 2>/dev/null || echo "(unset)"
+```
+`true` 면 **이 스킬로 빌드하지 않는다.** 그땐 `v*` 태그 push 가 곧 출시다(CD 가 빌드해 20% 단계적 출시).
+수동 업로드까지 하면 같은 버전이 두 번 나가거나 CD 업로드가 versionCode 중복으로 실패한다 — 4 단계 태그(노트 +
+트레일러)만 만들어 push 하고 끝낸다. `true` 가 아닐 때만 아래로.
+
 ## 1. 버전 정하기 (사용자에게 확인)
 
-- **versionCode** = 지난 릴리스 + 1. 지난 값은 가장 최근 `vX.Y.Z` 태그 메시지(`versionCode: N`)에 있다.
+- **versionCode** = 지난 릴리스 + 1. 로컬 태그는 다른 사람 클론에 없을 수 있어 **기록으로 믿지 않는다.**
+  원격 태그의 `versionCode: N` 트레일러를 참고값으로 보고, **Play Console 최고 versionCode 를 사용자에게 확인받아** 정한다.
   ```bash
-  git fetch -q --tags && git tag -l 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | grep -v -- - | head -1
-  git tag -l --format='%(contents)' <그 태그>
+  git fetch -q --tags origin
+  git ls-remote --tags origin 'v*' | grep -v -- '-dev' | grep -v '\^{}' | sort -t/ -k3 -V | tail -1   # 원격 최신 릴리스 태그
+  git tag -l --format='%(contents)' <그 태그> | grep '^versionCode:'
   ```
-  태그가 없거나 메시지에 값이 없으면 **추측하지 말고 사용자에게 Play Console 최고 versionCode 를 묻는다.**
+  로컬에만 있고 원격에 없는 릴리스 태그가 보이면(`git tag -l 'v*'` 와 비교) 사용자에게 알린다 — 그 릴리스가 실제로
+  나갔는지 확인하고, 나갔으면 4 단계 형식으로 다시 만들어 push 할지 묻는다.
   versionCode 는 되돌릴 수 없다(낮은 값은 업로드 거부).
+- **출시노트 기준**도 같이 확인받는다: "지난 출시 = <태그/커밋>" 을 사용자에게 보여 주고 맞는지 묻는다.
 - **versionName**: 사용자가 말한 값. 안 말했으면 변경 규모로 제안(기능 추가 = minor, 수정만 = patch)하고 확인받는다.
 
 ## 1.5. Baseline profile 다시 뽑기 (출시마다)
@@ -69,8 +82,14 @@ tools/release/changes.sh            # 최근 vX.Y.Z 태그 이후. 태그가 없
 
 ## 4. 업로드 후 (사용자가 올렸다고 하면)
 
-빌드한 커밋에 태그를 남긴다 — 다음 versionCode 계산과 출시노트 기준이 된다.
+빌드한 커밋에 태그를 남기고 **원격에 push 해 공유 기록으로 만든다** — 다음 versionCode·출시노트 기준이 된다.
+태그 메시지 = **3 단계 출시노트 + 마지막 줄 `versionCode: N` 트레일러.** CD 가 트레일러는 빼고 노트만 Play 에
+쓰고, versionCode 도 트레일러 값을 쓴다(태그 개수가 아니라).
 ```bash
-git tag -a v<versionName> <빌드 커밋> -m "versionCode: <versionCode>"
+printf '%s\n\nversionCode: %s\n' "<출시노트>" <versionCode> > /tmp/notes.txt
+git tag -a v<versionName> <빌드 커밋> -F /tmp/notes.txt
+git push origin v<versionName>
 ```
-**태그 push 는 사용자에게 묻는다.** `v*` 태그 push 는 CD(`.github/workflows/cd.yml` playstore 잡)를 실행한다.
+**push 전에 사용자에게 묻는다.** push 하면 CD playstore 잡이 돈다. 0 단계에서 `PLAY_UPLOAD_ENABLED` 가 꺼진 걸
+확인했으므로 업로드는 하지 않고, 같은 versionCode 로 서명·검증한 암호화 artifact 와 Slack 알림만 남는다.
+push 직전에 변수를 한 번 더 확인한다 — 그 사이 켜졌으면 CD 가 같은 versionCode 로 업로드를 시도해 실패한다.

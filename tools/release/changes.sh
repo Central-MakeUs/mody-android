@@ -15,8 +15,13 @@ if [[ -z "$BASE" ]]; then
   echo "✗ 기준 릴리스 태그(vX.Y.Z)가 없다. 인자로 태그나 커밋을 넘긴다." >&2
   exit 1
 fi
+if ! git rev-parse --verify --quiet "$BASE^{commit}" >/dev/null; then
+  echo "✗ 기준 '$BASE' 를 찾을 수 없다(태그·커밋 확인)." >&2
+  exit 1
+fi
 RANGE="$BASE..origin/main"
-echo "# 변경 범위: $RANGE ($(git rev-list --count "$RANGE") commits)"
+COUNT="$(git rev-list --count "$RANGE")"
+echo "# 변경 범위: $RANGE ($COUNT commits)"
 [[ "$(git cat-file -t "$BASE")" == "tag" ]] && echo "# 기준 태그 메시지: $(git tag -l --format='%(contents:subject)' "$BASE")"
 
 echo

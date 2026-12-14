@@ -143,10 +143,25 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      # versionCode: 태그 메시지 마지막의 `versionCode: N` 트레일러가 있으면 그 값(수동 업로드와 같은 값을 쓴다).
+      # 없으면 v* 태그 개수. 수동으로 올린 버전이 섞이면 개수가 Play 의 값과 어긋나므로 트레일러를 우선한다.
       - name: Resolve version
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           CORE="${GITHUB_REF_NAME#v}"
-          CODE=$(git tag -l 'v*' | wc -l | tr -d ' ')
+          TAG_OBJ_SHA=$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${GITHUB_REF_NAME}" \
+            --jq 'select(.object.type == "tag") | .object.sha' 2>/dev/null || true)
+          TRAILER=""
+          if [ -n "$TAG_OBJ_SHA" ]; then
+            TRAILER=$(gh api "repos/${GITHUB_REPOSITORY}/git/tags/${TAG_OBJ_SHA}" --jq '.message' 2>/dev/null \
+              | sed -n 's/^versionCode:[[:space:]]*\([0-9][0-9]*\)[[:space:]]*$/\1/p' | tail -1 || true)
+          fi
+          if [ -n "$TRAILER" ]; then
+            CODE="$TRAILER"
+          else
+            CODE=$(git tag -l 'v*' | wc -l | tr -d ' ')
+          fi
           if [ "$CODE" -lt 1 ]; then
             echo "::error::태그를 못 찾았다 — versionCode 를 셀 수 없다(fetch-depth 확인)."
             exit 1
@@ -165,7 +180,9 @@ jobs:
           TAG_OBJ_SHA=$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${GITHUB_REF_NAME}" \
             --jq 'select(.object.type == "tag") | .object.sha' 2>/dev/null || true)
           if [ -n "$TAG_OBJ_SHA" ]; then
-            NOTES=$(gh api "repos/${GITHUB_REPOSITORY}/git/tags/${TAG_OBJ_SHA}" --jq '.message' 2>/dev/null || true)
+            # versionCode 트레일러는 출시 노트가 아니다 — 빼고 쓴다.
+            NOTES=$(gh api "repos/${GITHUB_REPOSITORY}/git/tags/${TAG_OBJ_SHA}" --jq '.message' 2>/dev/null \
+              | grep -vE '^versionCode:' || true)
           fi
           if [ -z "${NOTES//[[:space:]]/}" ]; then
             echo "::error::출시 노트가 없다. annotated 태그로 찍는다: git tag -a ${GITHUB_REF_NAME} -m \"<출시 노트>\""

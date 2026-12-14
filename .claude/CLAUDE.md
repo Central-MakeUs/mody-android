@@ -307,12 +307,14 @@ gh run download <run-id> -n mody-release -D "$D" && \
   -out ~/Downloads/mody-release.aab -pass file:$HOME/Project/keys/mody-release-artifact.pass
 ```
 ```bash
-git tag -a v1.2.1 -m "<ko-KR 출시 노트, 500자 이내>"   # 태그 메시지가 곧 출시 노트. 없으면 잡이 실패
+git tag -a v1.2.1 -F notes.txt   # 메시지 = ko-KR 출시 노트(500자 이내) + 마지막 줄 "versionCode: N"
 git push origin v1.2.1
 ```
-`-dev` 태그는 Firebase App Distribution(debug APK)이다. CD 의 versionCode 는 `v*` 태그 개수(`-dev`
-포함)로 매긴다 — 태그를 지우면 값이 되돌아가므로 배포한 태그는 지우지 않는다. 로컬에서 수동으로 올린
-버전이 있으면 태그 개수가 Play 최고 versionCode 보다 커야 한다(작으면 업로드 거부).
+태그 메시지가 곧 출시 노트다(없으면 잡이 실패). 마지막 줄 `versionCode: N` 트레일러는 CD 가 노트에서 빼고
+versionCode 로 쓴다. 트레일러가 없으면 `v*` 태그 개수(`-dev` 포함)로 매긴다 — 태그를 지우면 값이 되돌아가므로
+배포한 태그는 지우지 않는다. 로컬에서 수동으로 올린 버전은 트레일러로 같은 값을 남겨야 개수와 어긋나지 않는다.
+`-dev` 태그는 Firebase App Distribution(debug APK)이다.
+`PLAY_UPLOAD_ENABLED=true` 일 땐 수동 업로드하지 않는다 — 태그 push 가 곧 출시다(release-build 스킬 0단계).
 필요 시크릿: `PLAY_SERVICE_ACCOUNT_JSON`(Play Console 에 "출시 관리" 권한으로 초대한 서비스 계정),
 `SIGNING_KEYSTORE`(base64) 외 서명 비번 3종, `KAKAO_NATIVE_KEY_PROD`.
 

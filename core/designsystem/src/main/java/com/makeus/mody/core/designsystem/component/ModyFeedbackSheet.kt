@@ -22,6 +22,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -62,7 +63,13 @@ fun ModyFeedbackSheet(
     var selected by rememberSaveable { mutableIntStateOf(0) }
     var content by rememberSaveable { mutableStateOf("") }
     // 보내는 중에 닫으면 실패했을 때 쓴 글이 사라진다 — 끝날 때까지 닫지 않는다.
-    ModyBottomSheet(onDismissRequest = { if (!isSending) onDismiss() }, skipPartiallyExpanded = true) {
+    // 숨김 전환 자체를 거부해야 한다(ModyBottomSheet.canDismiss). 최신 값을 읽게 rememberUpdatedState 로 넘긴다.
+    val sending by rememberUpdatedState(isSending)
+    ModyBottomSheet(
+        onDismissRequest = { if (!isSending) onDismiss() },
+        skipPartiallyExpanded = true,
+        canDismiss = { !sending },
+    ) {
         FeedbackSheetContent(
             options = options,
             selected = selected,

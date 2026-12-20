@@ -5,6 +5,7 @@ import com.makeus.mody.core.domain.repository.GroupRepository
 import com.makeus.mody.core.domain.repository.SessionRepository
 import com.makeus.mody.core.network.api.GroupApi
 import com.makeus.mody.core.network.model.group.CreateGroupRequest
+import com.makeus.mody.core.network.model.group.GroupOrderRequest
 import com.makeus.mody.core.network.model.group.GroupResponse
 import com.makeus.mody.core.network.model.group.JoinGroupRequest
 import com.makeus.mody.core.network.model.unwrapResult
@@ -27,6 +28,10 @@ class GroupRepositoryImpl @Inject constructor(
         val response = groupApi.joinGroup(JoinGroupRequest(code)).unwrapResult()
         markGroupJoined()
         return response.toGroup()
+    }
+
+    override suspend fun updateGroupOrder(groupIds: List<Long>) {
+        groupApi.updateGroupOrder(GroupOrderRequest(groupIds)).unwrapResult()
     }
 
     override suspend fun leaveGroup(groupId: Long) {

@@ -13,10 +13,13 @@ import androidx.navigation.navigation
 import androidx.navigation.toRoute
 import com.makeus.mody.core.navigation.GroupGraph
 import com.makeus.mody.core.navigation.GroupGraphBaseRoute
+import com.makeus.mody.core.navigation.GroupManageGraph
 import com.makeus.mody.feature.group.GroupViewModel
 import com.makeus.mody.feature.group.contract.GroupIntent
 import com.makeus.mody.feature.group.create.CreateGroupScreen
 import com.makeus.mody.feature.group.entry.GroupEntryScreen
+import com.makeus.mody.feature.group.manage.GroupManageScreen
+import com.makeus.mody.feature.group.order.GroupOrderEditScreen
 import com.makeus.mody.feature.group.share.GroupShareScreen
 
 fun NavGraphBuilder.groupNavGraph(navController: NavHostController) {
@@ -42,6 +45,10 @@ fun NavGraphBuilder.groupNavGraph(navController: NavHostController) {
             Text(text = "JoinGroupScreen")
         }
     }
+
+    // 피드 "그룹 관리" — 위 중첩 그래프 밖에 둬 GroupViewModel 이 같이 생기지 않게 한다.
+    composable<GroupManageGraph.GroupManageRoute> { GroupManageScreen() }
+    composable<GroupManageGraph.GroupOrderEditRoute> { GroupOrderEditScreen() }
 }
 
 /**

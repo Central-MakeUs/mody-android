@@ -2,7 +2,6 @@ package com.makeus.mody.feature.feed.feed
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -31,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -40,7 +41,9 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.makeus.mody.core.designsystem.component.ModyBottomSheet
 import com.makeus.mody.core.designsystem.component.LocalBottomBarInset
+import com.makeus.mody.core.designsystem.component.ModyChip
 import com.makeus.mody.core.designsystem.component.ModyDialog
+import com.makeus.mody.core.designsystem.component.ModyGroupCard
 import com.makeus.mody.core.designsystem.component.ModyErrorDialog
 import com.makeus.mody.core.designsystem.component.ModyLoadingIndicator
 import com.makeus.mody.core.designsystem.component.ModyLoadingOverlay
@@ -149,6 +152,7 @@ private fun FeedContent(
         GroupSelectSheet(
             groups = state.groups,
             onSelect = { id -> onIntent(FeedIntent.GroupSelected(id)) },
+            onManageClick = { onIntent(FeedIntent.GroupManageClicked) },
             onAddGroup = { onIntent(FeedIntent.AddGroupClicked) },
             onDismiss = { onIntent(FeedIntent.GroupSheetDismissed) },
         )
@@ -422,117 +426,132 @@ private fun GroupSelector(
     }
 }
 
-/** 그룹 선택 바텀시트 (Feed_그룹 선택 시안). */
+/**
+ * 그룹 선택 바텀시트 (Feed_그룹 선택 156:4450 / 최대 그룹 156:4599).
+ *
+ * 시안 실측(시트 기준): 가로 24, 헤더 → 목록 16(헤더 끝 28 → 목록 44), 카드 간격 8(83 + 8 = 91),
+ * 목록 → 버튼·최대 안내 16(목록 끝 309 → 버튼 325), 바닥 40.
+ */
 @Composable
 private fun GroupSelectSheet(
     groups: List<GroupUi>,
     onSelect: (Long) -> Unit,
+    onManageClick: () -> Unit,
     onAddGroup: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     // 그룹 최대 4개 — 스크롤 불필요. 부분 확장 없이 콘텐츠 높이만큼 꽉 올려 "그룹 추가하기"까지 항상 노출.
     ModyBottomSheet(onDismissRequest = onDismiss, skipPartiallyExpanded = true) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
+        GroupSelectSheetBody(groups, onSelect, onManageClick, onAddGroup)
+    }
+}
+
+/** 시트 안쪽. 프리뷰·스크린샷은 팝업 창을 못 그려 여기만 떼어 본다. */
+@Composable
+internal fun GroupSelectSheetBody(
+    groups: List<GroupUi>,
+    onSelect: (Long) -> Unit,
+    onManageClick: () -> Unit,
+    onAddGroup: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 24.dp)
+            .padding(bottom = 40.dp),
+    ) {
+        GroupSheetHeader(onManageClick = onManageClick)
+        Spacer(modifier = Modifier.height(16.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             groups.forEach { group ->
-                GroupSelectRow(group = group, onClick = { onSelect(group.id) })
+                ModyGroupCard(
+                    name = group.name,
+                    code = group.code,
+                    highlighted = group.isCurrent,
+                    onClick = { onSelect(group.id) },
+                    trailing = if (group.isCurrent) {
+                        { ModyChip(text = "현재 보는 중") }
+                    } else {
+                        null
+                    },
+                )
             }
-            // 그룹 MAX 4개 — 꽉 차면 비활성(gray02), 여유 있으면 활성(primary0).
-            val canAddGroup = groups.size < MAX_GROUP_COUNT
-            val addBg = if (canAddGroup) ModyTheme.colors.primary0 else ModyTheme.colors.gray02
-            val addFg = if (canAddGroup) ModyTheme.colors.gray10 else ModyTheme.colors.gray06
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(52.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(addBg)
-                    .clickable(enabled = canAddGroup, onClick = onAddGroup),
-                contentAlignment = Alignment.Center,
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Text(
-                        text = "그룹 추가하기",
-                        style = ModyTheme.typography.b5,
-                        color = addFg,
-                    )
-                    Icon(
-                        painter = painterResource(ModyIcons.Plus),
-                        contentDescription = null,
-                        tint = addFg,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
-            }
+        }
+        Spacer(modifier = Modifier.height(16.dp))
+        // 꽉 차면 버튼 대신 안내 문구(156:4748). 비활성 버튼으로 두면 왜 못 누르는지 모른다.
+        if (groups.size < MAX_GROUP_COUNT) {
+            AddGroupButton(onClick = onAddGroup)
+        } else {
+            Text(
+                text = "참여 가능한 최대 그룹 수에 도달했어요",
+                style = ModyTheme.typography.c2,
+                color = ModyTheme.colors.gray06,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
     }
 }
 
+/** "내 그룹" + "그룹 관리 >" (156:4567). */
 @Composable
-private fun GroupSelectRow(group: GroupUi, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(12.dp)
-    val base = Modifier
-        .fillMaxWidth()
-        .clip(shape)
-        .then(
-            if (group.isCurrent) {
-                Modifier
-                    .background(ModyTheme.colors.primary400)
-                    .border(2.dp, ModyTheme.colors.primary100, shape)
-            } else {
-                Modifier.background(ModyTheme.colors.gray01)
-            },
-        )
-        .clickable(onClick = onClick)
-        .padding(horizontal = 16.dp, vertical = 16.dp)
+private fun GroupSheetHeader(onManageClick: () -> Unit) {
     Row(
-        modifier = base,
+        modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                Text(
-                    text = group.name,
-                    style = ModyTheme.typography.b3,
-                    color = ModyTheme.colors.gray10,
-                )
-                Text(
-                    text = "그룹",
-                    style = ModyTheme.typography.c2,
-                    color = ModyTheme.colors.gray06,
-                )
-            }
+        Text(
+            text = "내 그룹",
+            style = ModyTheme.typography.b2,
+            color = ModyTheme.colors.gray10,
+        )
+        Row(
+            modifier = Modifier.clickable(onClick = onManageClick),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Text(
-                text = "그룹코드 ${group.code}",
-                style = ModyTheme.typography.c2,
-                color = ModyTheme.colors.gray06,
+                text = "그룹 관리",
+                style = ModyTheme.typography.b7,
+                color = ModyTheme.colors.gray08,
+            )
+            // 시안 실측: 텍스트 0~60, 아이콘 58~82 → 2 겹친다(텍스트 mr -2). 아이콘 글리프 앞 여백을 먹는 값.
+            Icon(
+                painter = painterResource(ModyIcons.Right),
+                contentDescription = null,
+                tint = ModyTheme.colors.gray08,
+                modifier = Modifier
+                    .offset(x = (-2).dp)
+                    .size(24.dp),
             )
         }
-        if (group.isCurrent) {
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(100.dp))
-                    .background(ModyTheme.colors.primary100)
-                    .padding(horizontal = 10.dp, vertical = 5.dp),
-            ) {
-                Text(
-                    text = "현재 보는 중",
-                    style = ModyTheme.typography.c2,
-                    color = ModyTheme.colors.gray10,
-                )
-            }
-        }
+    }
+}
+
+/** "그룹 추가하기 +" (156:4593): 높이 48, radius 12, Main, 텍스트 ↔ 아이콘 4. */
+@Composable
+private fun AddGroupButton(onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(48.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(ModyTheme.colors.primary100)
+            .clickable(onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+    ) {
+        Text(
+            text = "그룹 추가하기",
+            style = ModyTheme.typography.b6,
+            color = ModyTheme.colors.gray10,
+        )
+        Icon(
+            painter = painterResource(ModyIcons.Plus),
+            contentDescription = null,
+            tint = ModyTheme.colors.gray10,
+            modifier = Modifier.size(18.dp),
+        )
     }
 }
 

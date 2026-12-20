@@ -17,6 +17,9 @@ sealed class FeedIntent : UiIntent {
     /** 그룹 선택 시트 닫기 */
     data object GroupSheetDismissed : FeedIntent()
 
+    /** 그룹 선택 시트 "그룹 관리" → 그룹 관리 화면 */
+    data object GroupManageClicked : FeedIntent()
+
     /** 그룹 선택 시트 "그룹 추가하기" → 참여/생성 선택 다이얼로그 열기 */
     data object AddGroupClicked : FeedIntent()
 

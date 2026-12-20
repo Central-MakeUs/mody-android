@@ -17,8 +17,6 @@ data class GroupManageState(
     val isProcessing: Boolean = false,
     /** 나가기 실패 다이얼로그. 확인 시 소비. */
     val error: ErrorAlert? = null,
-    /** 성공 토스트 문구. 띄우면 소비. */
-    val notice: String? = null,
     /** 카카오 공유 실패 다이얼로그. 콜백이 늦게 와도 사라지지 않게 상태로 둔다. */
     val shareFailed: Boolean = false,
 ) : UiState

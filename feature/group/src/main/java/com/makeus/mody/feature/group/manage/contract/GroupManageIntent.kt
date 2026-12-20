@@ -41,6 +41,4 @@ sealed class GroupManageIntent : UiIntent {
     data object LeaveConfirmed : GroupManageIntent()
 
     data object ErrorShown : GroupManageIntent()
-
-    data object NoticeShown : GroupManageIntent()
 }

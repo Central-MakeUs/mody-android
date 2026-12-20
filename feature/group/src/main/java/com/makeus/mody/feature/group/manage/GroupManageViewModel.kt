@@ -46,8 +46,8 @@ class GroupManageViewModel @Inject constructor(
             is GroupManageIntent.MoreClicked -> setState { copy(menuTarget = intent.group) }
             is GroupManageIntent.MenuDismissed -> setState { copy(menuTarget = null) }
 
-            is GroupManageIntent.CodeCopied ->
-                setState { copy(menuTarget = null, notice = "그룹 코드가 복사되었어요") }
+            // 복사 안내는 띄우지 않는다 — Android 13+ 는 시스템이 복사 팝업을 띄워 토스트와 겹친다.
+            is GroupManageIntent.CodeCopied -> setState { copy(menuTarget = null) }
             is GroupManageIntent.KakaoShareClicked -> setState { copy(menuTarget = null) }
             is GroupManageIntent.KakaoShareFailed -> setState { copy(shareFailed = true) }
             is GroupManageIntent.ShareErrorShown -> setState { copy(shareFailed = false) }
@@ -58,7 +58,6 @@ class GroupManageViewModel @Inject constructor(
             is GroupManageIntent.LeaveConfirmed -> leaveGroup()
 
             is GroupManageIntent.ErrorShown -> setState { copy(error = null) }
-            is GroupManageIntent.NoticeShown -> setState { copy(notice = null) }
         }
     }
 

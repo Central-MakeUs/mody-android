@@ -76,17 +76,14 @@ class GroupManageViewModelTest {
     }
 
     @Test
-    fun `더보기 시트 열고 코드 복사하면 시트가 닫히고 토스트`() = runTest {
+    fun `더보기 시트 열고 코드 복사하면 시트만 닫힌다`() = runTest {
         resumed()
         viewModel.onIntent(GroupManageIntent.MoreClicked(GroupB))
         assertEquals(GroupB, viewModel.state.value.menuTarget)
 
         viewModel.onIntent(GroupManageIntent.CodeCopied)
+        // 복사 안내는 시스템 팝업(Android 13+)에 맡기고 앱은 토스트를 띄우지 않는다.
         assertNull(viewModel.state.value.menuTarget)
-        assertEquals("그룹 코드가 복사되었어요", viewModel.state.value.notice)
-
-        viewModel.onIntent(GroupManageIntent.NoticeShown)
-        assertNull(viewModel.state.value.notice)
     }
 
     @Test

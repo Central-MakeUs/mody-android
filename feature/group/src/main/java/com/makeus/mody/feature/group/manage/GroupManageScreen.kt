@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -31,7 +30,6 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.makeus.mody.core.designsystem.component.LocalModyToast
 import com.makeus.mody.core.designsystem.component.ModyBackTopBar
 import com.makeus.mody.core.designsystem.component.ModyBottomSheet
 import com.makeus.mody.core.designsystem.component.ModyDialog
@@ -40,7 +38,6 @@ import com.makeus.mody.core.designsystem.component.ModyGroupCard
 import com.makeus.mody.core.designsystem.component.ModyLoadingOverlay
 import com.makeus.mody.core.designsystem.component.ModyLoadingScreen
 import com.makeus.mody.core.designsystem.component.ModyScreenScaffold
-import com.makeus.mody.core.designsystem.component.ModyToastType
 import com.makeus.mody.core.designsystem.icon.ModyIcons
 import com.makeus.mody.core.designsystem.theme.ModyTheme
 import com.makeus.mody.feature.group.component.GroupLoadFailedContent
@@ -167,14 +164,6 @@ internal fun GroupManageContent(
             message = "잠시 후 다시 시도해주세요.\n코드를 복사해 직접 보내도 돼요.",
             onDismiss = { onIntent(GroupManageIntent.ShareErrorShown) },
         )
-    }
-
-    val toast = LocalModyToast.current
-    LaunchedEffect(state.notice) {
-        state.notice?.let {
-            toast.show(it, ModyToastType.Success)
-            onIntent(GroupManageIntent.NoticeShown)
-        }
     }
 }
 

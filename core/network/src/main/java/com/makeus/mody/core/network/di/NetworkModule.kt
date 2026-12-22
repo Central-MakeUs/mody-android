@@ -15,6 +15,7 @@ import com.makeus.mody.core.network.api.RecordApi
 import com.makeus.mody.core.network.api.UploadApi
 import com.makeus.mody.core.network.calladapter.ModyCallAdapterFactory
 import com.makeus.mody.core.network.interceptor.AuthInterceptor
+import com.makeus.mody.core.network.interceptor.ClientInfoInterceptor
 import com.makeus.mody.core.network.interceptor.TokenAuthenticator
 import dagger.Module
 import dagger.Provides
@@ -56,6 +57,7 @@ object NetworkModule {
     @Singleton
     fun provideOkHttpClient(
         authInterceptor: AuthInterceptor,
+        clientInfoInterceptor: ClientInfoInterceptor,
         tokenAuthenticator: TokenAuthenticator,
     ): OkHttpClient = OkHttpClient.Builder()
         // callTimeout 이 없으면 요청 하나가 사실상 무한정 매달릴 수 있다. 특히 TokenAuthenticator 는
@@ -67,6 +69,7 @@ object NetworkModule {
         .writeTimeout(WRITE_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         .callTimeout(CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         .addInterceptor(authInterceptor)
+        .addInterceptor(clientInfoInterceptor)
         .authenticator(tokenAuthenticator)
         .addInterceptor(
             // 전용 태그로 로깅 → `adb logcat -s MODY-API` 로 API 만 필터.

@@ -48,6 +48,9 @@ class NotificationSettingViewModel @Inject constructor(
     // 진행 중인 조회. 재시도 연타로 조회가 겹치는 것을 막는다.
     private var loadJob: Job? = null
 
+    // 전송을 기다리는 동안 뒤로가기를 또 누르면 한 화면 더 올라간다.
+    private var leaving = false
+
     init {
         load()
     }
@@ -56,9 +59,17 @@ class NotificationSettingViewModel @Inject constructor(
         when (intent) {
             is NotificationSettingIntent.Load -> load()
             is NotificationSettingIntent.BackClicked -> {
+                if (leaving) return
+                leaving = true
                 // 디바운스 대기 중인 변경을 먼저 전송 — 화면 이탈로 scope 가 취소되면 유실됨.
                 flushPendingSync()
                 navigationHelper.navigate(NavigationEvent.Up)
+            }
+
+            // 돌아왔을 때 저장 실패를 알 수 있게, 뒤로가기와 달리 실패 처리를 그대로 둔다.
+            is NotificationSettingIntent.ScreenStopped -> {
+                if (toggleSyncJob?.isActive == true) scheduleToggleSync(delayMs = 0)
+                if (scheduleSyncJob?.isActive == true) scheduleSync(delayMs = 0)
             }
 
             is NotificationSettingIntent.CommentToggled -> {
@@ -142,8 +153,14 @@ class NotificationSettingViewModel @Inject constructor(
         } else {
             setState { copy(isLoading = true) }
         }
+        val shown = currentState
         try {
-            applySettings(myPageRepository.refreshNotificationSettings())
+            val fresh = myPageRepository.refreshNotificationSettings()
+            // 캐시를 보여주는 동안 사용자가 바꾼 값은 응답으로 되돌리지 않는다. 되돌리면 대기 중인
+            // 전송도 되돌린 값을 실어 보내 변경이 서버에서도 사라진다.
+            val edited = currentState
+            applySettings(fresh)
+            setState { keepEdits(shown = shown, edited = edited) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -205,10 +222,10 @@ class NotificationSettingViewModel @Inject constructor(
      * 토글 변경을 디바운스해 PATCH. 연타(예: 3개 연속 토글)를 마지막 상태 1회 전송으로 합친다.
      * 매번 새 변경이 오면 이전 대기 job 을 취소해 타이머를 리셋한다.
      */
-    private fun scheduleToggleSync() {
+    private fun scheduleToggleSync(delayMs: Long = TOGGLE_DEBOUNCE_MS) {
         toggleSyncJob?.cancel()
         toggleSyncJob = viewModelScope.launch {
-            delay(TOGGLE_DEBOUNCE_MS)
+            delay(delayMs)
             try {
                 pushToggles()
             } catch (e: CancellationException) {
@@ -245,10 +262,10 @@ class NotificationSettingViewModel @Inject constructor(
      * PUT 이 쏟아지고, 화면을 벗어나면 viewModelScope 취소로 in-flight 요청이 전부 죽어
      * 아무것도 저장되지 않는다. 마지막 상태 1회 전송으로 합쳐 요청 폭풍·취소 창을 줄인다.
      */
-    private fun scheduleSync() {
+    private fun scheduleSync(delayMs: Long = SCHEDULE_DEBOUNCE_MS) {
         scheduleSyncJob?.cancel()
         scheduleSyncJob = viewModelScope.launch {
-            delay(SCHEDULE_DEBOUNCE_MS)
+            delay(delayMs)
             try {
                 pushSchedules()
             } catch (e: CancellationException) {
@@ -279,6 +296,28 @@ class NotificationSettingViewModel @Inject constructor(
         }
         myPageRepository.updateSchedules(meals, exercises)
     }
+}
+
+private fun NotificationSettingState.keepEdits(
+    shown: NotificationSettingState,
+    edited: NotificationSettingState,
+): NotificationSettingState {
+    val mealsEdited = edited.breakfastHour != shown.breakfastHour ||
+        edited.lunchHour != shown.lunchHour ||
+        edited.dinnerHour != shown.dinnerHour
+    return copy(
+        recordReminderEnabled = if (edited.recordReminderEnabled != shown.recordReminderEnabled) {
+            edited.recordReminderEnabled
+        } else {
+            recordReminderEnabled
+        },
+        commentEnabled = if (edited.commentEnabled != shown.commentEnabled) edited.commentEnabled else commentEnabled,
+        challengeEnabled = if (edited.challengeEnabled != shown.challengeEnabled) edited.challengeEnabled else challengeEnabled,
+        breakfastHour = if (mealsEdited) edited.breakfastHour else breakfastHour,
+        lunchHour = if (mealsEdited) edited.lunchHour else lunchHour,
+        dinnerHour = if (mealsEdited) edited.dinnerHour else dinnerHour,
+        exerciseTimes = if (edited.exerciseTimes != shown.exerciseTimes) edited.exerciseTimes else exerciseTimes,
+    )
 }
 
 /** hour==null → 식사 안 함(skipped). 시각은 서버 필수라 기본값으로 채움. */

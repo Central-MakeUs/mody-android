@@ -8,4 +8,6 @@ android {
 
 dependencies {
     implementation(libs.androidx.health.connect)
+    testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
 }

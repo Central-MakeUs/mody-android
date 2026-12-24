@@ -170,7 +170,8 @@ class ArchitectureRuleTest {
 
     @Test
     fun `Repository 구현체는 Impl 로 끝나고 Singleton 이다`() {
-        Konsist.scopeFromProject()
+        // 테스트 소스는 뺀다 — ViewModel 테스트의 FakeXxxRepository 는 바인딩되는 구현체가 아니다.
+        Konsist.scopeFromProduction()
             .classes()
             .filter { klass ->
                 klass.parents().any { it.name.endsWith("Repository") }

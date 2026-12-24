@@ -1,6 +1,8 @@
 package com.makeus.mody.feature.group.order
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -150,12 +152,18 @@ private fun ReorderableGroupList(
     var draggingId by remember { mutableStateOf<Long?>(null) }
     var startIndex by remember { mutableIntStateOf(0) }
     var dragDelta by remember { mutableFloatStateOf(0f) }
+    // 마지막으로 보낸 목표 자리. 목록(latestGroups)은 재구성 뒤에야 바뀌므로 그걸로 비교하면
+    // 한 입력 묶음 안에서 "넘었다가 되돌아온" 이동을 놓친다.
+    var lastTargetIndex by remember { mutableIntStateOf(0) }
     val latestGroups by rememberUpdatedState(groups)
     val latestOnMove by rememberUpdatedState(onMove)
 
     Column(
+        // 작은 화면·큰 글꼴에서 아래 핸들까지 닿게 스크롤. 드래그는 핸들이 세로 이동을 소비해
+        // 끄는 동안엔 목록이 스크롤되지 않으므로, 끌기 오프셋(손가락 이동량 기준)과 어긋나지 않는다.
         modifier = Modifier
             .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
             .padding(horizontal = 24.dp)
             .padding(top = 16.dp),
         verticalArrangement = Arrangement.spacedBy(ItemGap),
@@ -184,6 +192,7 @@ private fun ReorderableGroupList(
                                         onDragStart = {
                                             draggingId = group.groupId
                                             startIndex = latestGroups.indexOfFirst { it.groupId == group.groupId }
+                                            lastTargetIndex = startIndex
                                             dragDelta = 0f
                                         },
                                         onDragEnd = { draggingId = null; dragDelta = 0f },
@@ -198,8 +207,10 @@ private fun ReorderableGroupList(
                                                 .coerceIn(-startIndex * step, (last - startIndex) * step)
                                             val target = (startIndex + (dragDelta / step).roundToInt())
                                                 .coerceIn(0, last)
-                                            val current = latestGroups.indexOfFirst { it.groupId == group.groupId }
-                                            if (target != current) latestOnMove(group.groupId, target)
+                                            if (target != lastTargetIndex) {
+                                                lastTargetIndex = target
+                                                latestOnMove(group.groupId, target)
+                                            }
                                         },
                                     )
                                 },

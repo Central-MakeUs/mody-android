@@ -68,6 +68,11 @@ class GroupManageViewModel @Inject constructor(
             setState { copy(isLoading = groups.isEmpty(), loadFailed = false) }
             try {
                 val groups = groupRepository.getMyGroups()
+                // 서버가 "그룹 없음"이라고 확인해 줬을 때만 참여 화면으로 보낸다.
+                if (groups.isEmpty()) {
+                    redirectToGroupOnboarding()
+                    return@launch
+                }
                 setState { copy(groups = groups, isLoading = false) }
             } catch (e: CancellationException) {
                 throw e
@@ -91,20 +96,14 @@ class GroupManageViewModel @Inject constructor(
             setState { copy(isProcessing = false, error = e.toErrorAlert("그룹 나가기에 실패했어요")) }
             return@launch
         }
-        // 진행 중이던 재조회가 나간 그룹을 다시 그려 넣지 않게 끊는다.
-        loadJob?.cancel()
         setState {
             copy(groups = groups.filterNot { it.groupId == target.groupId }, isProcessing = false)
         }
-        if (currentState.groups.isEmpty()) {
-            redirectToGroupOnboarding()
-            return@launch
-        }
-        runCatching { groupRepository.getMyGroups() }
-            .onSuccess { refreshed ->
-                if (refreshed.isEmpty()) redirectToGroupOnboarding()
-                else setState { copy(groups = refreshed) }
-            }
+        // 남은 그룹은 서버로 확인한다 — 다른 기기에서 새로 참여했을 수 있어, 로컬 목록이 비었다고
+        // "그룹 없음"으로 단정하면 남은 그룹이 있는데 참여 화면으로 쫓겨난다.
+        // load() 는 이전 재조회를 끊고 시작하므로, 먼저 나간 그룹의 늦은 응답이 목록을 되살리지 못한다.
+        // 확인이 실패하면 목록이 빈 경우에만 "다시 시도" 화면을 띄운다.
+        load()
     }
 
     /** 그룹이 하나도 없으면 참여/생성으로(백스택 제거 → 피드 복귀 불가). */

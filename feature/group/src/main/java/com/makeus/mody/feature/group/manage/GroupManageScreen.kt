@@ -1,5 +1,7 @@
 package com.makeus.mody.feature.group.manage
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -101,8 +103,10 @@ internal fun GroupManageContent(
             state.loadFailed -> GroupLoadFailedContent(onRetry = { onIntent(GroupManageIntent.RetryClicked) })
             else -> Column(
                 // 시안 실측: 탑바 끝 110 → 목록 패딩 16, 가로 24(354 폭), 카드 간격 8(83 + 8 = 91).
+                // 최대 4개라도 작은 화면·큰 글꼴에선 넘친다 — 아래 카드에 닿을 수 있게 스크롤.
                 modifier = Modifier
                     .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
                     .padding(horizontal = 24.dp)
                     .padding(top = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),

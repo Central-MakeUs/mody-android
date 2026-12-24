@@ -20,10 +20,15 @@ class FakeGroupRepository(
     var markNoGroupsCalls = 0
     var getMyGroupsCalls = 0
 
+    /** 조회마다 하나씩 꺼내 기다린다. 응답은 요청 시점 목록이라 "늦게 온 옛 응답"을 재현한다. */
+    val getMyGroupsGates = ArrayDeque<CompletableDeferred<Unit>>()
+
     override suspend fun getMyGroups(): List<Group> {
         getMyGroupsCalls++
+        val snapshot = groups
+        getMyGroupsGates.removeFirstOrNull()?.await()
         getMyGroupsError?.let { throw it }
-        return groups
+        return snapshot
     }
 
     override suspend fun leaveGroup(groupId: Long) {

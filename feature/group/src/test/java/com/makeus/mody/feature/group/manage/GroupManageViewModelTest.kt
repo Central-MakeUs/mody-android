@@ -11,6 +11,7 @@ import com.makeus.mody.feature.group.fake.GroupB
 import com.makeus.mody.feature.group.fake.GroupC
 import com.makeus.mody.feature.group.fake.MainDispatcherRule
 import com.makeus.mody.feature.group.manage.contract.GroupManageIntent
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
@@ -168,5 +169,57 @@ class GroupManageViewModelTest {
             ),
             events,
         )
+    }
+
+    @Test
+    fun `로컬 목록이 비어도 서버에 다른 그룹이 남아 있으면 참여 화면으로 보내지 않는다`() = runTest {
+        repository.groups = listOf(GroupA)
+        val events = collectNavigation()
+        resumed()
+        repository.groups = listOf(GroupA, GroupB) // 그 사이 다른 기기에서 B 에 참여
+        leave(GroupA)
+
+        assertEquals(listOf(GroupB), viewModel.state.value.groups)
+        assertEquals(0, repository.markNoGroupsCalls)
+        assertTrue(events.isEmpty())
+    }
+
+    @Test
+    fun `마지막 그룹을 나간 뒤 남은 그룹 확인이 실패하면 단정하지 않고 다시 시도 화면`() = runTest {
+        repository.groups = listOf(GroupA)
+        val events = collectNavigation()
+        resumed()
+        repository.getMyGroupsError = RuntimeException("down")
+        leave(GroupA)
+
+        assertTrue(viewModel.state.value.loadFailed)
+        assertEquals(0, repository.markNoGroupsCalls)
+        assertTrue(events.isEmpty())
+
+        repository.getMyGroupsError = null
+        viewModel.onIntent(GroupManageIntent.RetryClicked)
+        assertEquals(1, repository.markNoGroupsCalls)
+        assertEquals(1, events.size)
+    }
+
+    @Test
+    fun `먼저 나간 그룹의 늦은 재조회가 다음 나가기 결과를 덮지 않는다`() = runTest {
+        resumed()
+        val first = CompletableDeferred<Unit>()
+        val second = CompletableDeferred<Unit>()
+        repository.getMyGroupsGates += listOf(first, second)
+
+        leave(GroupA) // 재조회 1: [B, C] 를 들고 대기
+        leave(GroupB) // 재조회 2: [C] 를 들고 대기, 재조회 1 은 끊긴다
+        second.complete(Unit)
+        first.complete(Unit)
+
+        assertEquals(listOf(GroupC), viewModel.state.value.groups)
+    }
+
+    private fun leave(group: com.makeus.mody.core.model.Group) {
+        viewModel.onIntent(GroupManageIntent.MoreClicked(group))
+        viewModel.onIntent(GroupManageIntent.LeaveClicked)
+        viewModel.onIntent(GroupManageIntent.LeaveConfirmed)
     }
 }

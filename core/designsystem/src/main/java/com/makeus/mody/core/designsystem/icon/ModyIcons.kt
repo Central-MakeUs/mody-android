@@ -43,6 +43,7 @@ object ModyIcons {
     @DrawableRes val Footprint = R.drawable.ic_footprint
     @DrawableRes val FootprintFill = R.drawable.ic_footprint_fill
     @DrawableRes val Icon = R.drawable.ic_icon
+    @DrawableRes val Ham = R.drawable.ic_ham
     @DrawableRes val Image = R.drawable.ic_image
     @DrawableRes val ImageFill = R.drawable.ic_image_fill
     @DrawableRes val Google = R.drawable.ic_google
@@ -53,6 +54,7 @@ object ModyIcons {
     /** 가로 점 3개(더보기) — 피드 카드 신고 메뉴 등. */
     @DrawableRes val Meatball = R.drawable.ic_meatball
     @DrawableRes val Medal = R.drawable.ic_medal
+    @DrawableRes val More = R.drawable.ic_more
     @DrawableRes val Mypage = R.drawable.ic_mypage
     /** 콕 찌르기(손가락). */
     @DrawableRes val Nudge = R.drawable.ic_nudge

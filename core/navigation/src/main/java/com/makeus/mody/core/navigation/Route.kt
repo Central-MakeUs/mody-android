@@ -99,6 +99,21 @@ sealed interface GroupGraph : Route {
     data object GroupShareRoute : GroupGraph
 }
 
+/**
+ * 피드 그룹 선택 시트 "그룹 관리" 에서 들어가는 화면들. 탭 위로 push 된다.
+ * [GroupGraph] 와 달리 중첩 그래프가 아니다 — 그쪽은 참여/생성/초대가 한 ViewModel 을
+ * 공유하는 흐름이라, 여기 화면이 그 그래프에 섞이면 그 ViewModel 이 같이 생긴다.
+ */
+sealed interface GroupManageGraph : Route {
+    /** 그룹 관리(목록 + 그룹별 더보기 시트). */
+    @Serializable
+    data object GroupManageRoute : GroupManageGraph
+
+    /** 그룹 순서 편집. 완료하면 서버에 저장하고 관리 화면으로 돌아간다. */
+    @Serializable
+    data object GroupOrderEditRoute : GroupManageGraph
+}
+
 @Serializable
 data object RecordGraphBaseRoute : Route
 

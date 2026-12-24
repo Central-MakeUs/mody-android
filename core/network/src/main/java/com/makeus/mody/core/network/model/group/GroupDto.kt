@@ -34,3 +34,9 @@ data class GroupSummaryResponse(
     val code: String = "",
     val memberCount: Int = 0,
 )
+
+/** 내 그룹 순서 변경 요청. 내가 속한 그룹 id 전부를 원하는 순서대로 담는다. */
+@Serializable
+data class GroupOrderRequest(
+    val groupIds: List<Long>,
+)

@@ -16,6 +16,12 @@ interface GroupRepository {
     /** 내가 속한 그룹 목록. */
     suspend fun getMyGroups(): List<Group>
 
+    /**
+     * 내 그룹 표시 순서 저장. 이후 [getMyGroups] 가 이 순서로 내려온다.
+     * @param groupIds 내가 속한 그룹 id 전부, 원하는 순서대로.
+     */
+    suspend fun updateGroupOrder(groupIds: List<Long>)
+
     /** 그룹 나가기. */
     suspend fun leaveGroup(groupId: Long)
 

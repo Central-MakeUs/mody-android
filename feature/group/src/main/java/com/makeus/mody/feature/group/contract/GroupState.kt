@@ -26,7 +26,8 @@ data class GroupState(
     val isGroupNameValid: Boolean get() = groupName.isNotBlank() && groupName.length <= GROUP_NAME_MAX
 
     companion object {
-        const val JOIN_CODE_LENGTH = 8
+        /** 그룹 코드는 숫자 6자리다(서버 변경, 이전 8자 영숫자). */
+        const val JOIN_CODE_LENGTH = 6
         const val GROUP_NAME_MAX = 14
 
         /**

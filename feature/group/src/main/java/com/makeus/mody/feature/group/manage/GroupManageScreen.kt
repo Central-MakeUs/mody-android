@@ -140,7 +140,6 @@ internal fun GroupManageContent(
         )
     }
 
-    // 문구는 마이페이지 그룹 설정의 나가기 확인과 같다 — 같은 동작이 두 곳에서 다르게 말하지 않게.
     state.leaveTarget?.let {
         ModyDialog(
             title = "정말 그룹에서 나가실건가요?",

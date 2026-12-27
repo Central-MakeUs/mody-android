@@ -41,7 +41,7 @@ class GroupViewModel @Inject constructor(
     init {
         // 딥링크로 들어온 초대 코드가 있으면 참여 코드 필드에 자동 입력(1회성).
         inviteCodeHolder.consume()?.let { code ->
-            setState { copy(joinCode = code.uppercase()) }
+            setState { copy(joinCode = normalizeJoinCode(code)) }
         }
     }
 
@@ -50,8 +50,8 @@ class GroupViewModel @Inject constructor(
             is GroupIntent.Entered -> entrySource = intent.source
 
             is GroupIntent.JoinCodeChanged ->
-                // 코드는 영문 대문자 기준 → 입력 소스(붙여넣기/하드웨어) 무관하게 정규화
-                setState { copy(joinCode = intent.value.uppercase(), joinError = null) }
+                // 입력 소스(붙여넣기/하드웨어 키보드) 무관하게 숫자 6자리로 정규화
+                setState { copy(joinCode = normalizeJoinCode(intent.value), joinError = null) }
 
             is GroupIntent.JoinClicked -> join()
 
@@ -151,3 +151,10 @@ private fun HttpResponseException?.toJoinFailReason(): GroupJoinFailReason = whe
     errorCode == ModyErrorCode.GROUP307 -> GroupJoinFailReason.GROUP_FULL
     else -> GroupJoinFailReason.SERVER_ERROR
 }
+
+/**
+ * 그룹 코드 정규화: 숫자만 남기고 [GroupState.JOIN_CODE_LENGTH] 자리까지.
+ * 화면 필터를 거치지 않는 경로(딥링크 초대 코드, 하드웨어 키보드)도 같은 규칙을 따르게 한다.
+ */
+private fun normalizeJoinCode(raw: String): String =
+    raw.filter { it in '0'..'9' }.take(GroupState.JOIN_CODE_LENGTH)

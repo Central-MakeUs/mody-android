@@ -18,7 +18,6 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
@@ -162,13 +161,10 @@ private fun ColumnScope.JoinCodeField(
         onTrailingIconClick = { onValueChange("") },
         trailingIconContentDescription = "입력 지우기",
         maxLength = GroupState.JOIN_CODE_LENGTH,
-        // 코드는 영문+숫자(대문자) → 영문 키패드로 바로 뜨게
-        keyboardOptions = KeyboardOptions(
-            keyboardType = KeyboardType.Ascii,
-            capitalization = KeyboardCapitalization.Characters,
-        ),
-        // 이모지/특수문자/한글 차단 → 영대문자+숫자만
-        inputFilter = ModyInputFilter::upperAlphaNumeric,
+        // 코드는 숫자 6자리 → 숫자 키패드로 바로 뜨게
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        // 키패드의 . , - 나 붙여넣은 공백 등은 걸러 숫자만
+        inputFilter = ModyInputFilter::digits,
     )
 
     Spacer(modifier = Modifier.height(8.dp))

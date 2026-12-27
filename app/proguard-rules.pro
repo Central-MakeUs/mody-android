@@ -29,3 +29,8 @@
 # --- Kakao SDK (공식 가이드 규칙) ---
 -keep class com.kakao.sdk.**.model.* { <fields>; }
 -keep class * extends com.google.gson.TypeAdapter
+
+# --- Google Play services ---
+# 최신 play-services 아티팩트가 컴파일 전용 어노테이션 NoNullnessRewrite 를 참조하는데
+# 클래스 자체는 런타임 jar 에 안 실려 R8 이 "Missing classes" 로 멈춘다. 어노테이션뿐이라 무시해도 동작 무관.
+-dontwarn com.google.android.gms.common.annotation.NoNullnessRewrite

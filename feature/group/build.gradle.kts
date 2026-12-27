@@ -17,10 +17,30 @@ android {
             buildConfigField("long", "KAKAO_SHARE_TEMPLATE_ID", "135811L") // 모디 PROD
         }
     }
+
+    testOptions.unitTests {
+        // 스크린샷 테스트(Robolectric)가 폰트·drawable 리소스를 읽는다.
+        isIncludeAndroidResources = true
+        // ViewModel 테스트에서 android.util.Log 가 "not mocked" 로 죽지 않게.
+        isReturnDefaultValues = true
+        all {
+            // 그룹 관리 화면 스크린샷을 build/outputs/roborazzi 에 PNG 로 남긴다(비교 아닌 기록).
+            it.systemProperty("roborazzi.test.record", "true")
+        }
+    }
 }
 
 dependencies {
     implementation(libs.androidx.activity.compose)
     implementation(libs.kakao.share)
     implementation(libs.lottie.compose)
+
+    testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.roborazzi)
+    testImplementation(libs.roborazzi.compose)
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.ui.test.junit4)
+    testImplementation(libs.androidx.ui.test.manifest)
 }

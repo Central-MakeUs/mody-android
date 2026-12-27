@@ -23,6 +23,7 @@ import com.makeus.mody.core.domain.repository.SessionRepository
 import com.makeus.mody.core.navigation.FeedGraph
 import com.makeus.mody.core.navigation.GroupEntrySource
 import com.makeus.mody.core.navigation.GroupGraph
+import com.makeus.mody.core.navigation.GroupManageGraph
 import com.makeus.mody.core.navigation.NavigationEvent
 import com.makeus.mody.core.navigation.NavigationHelper
 import com.makeus.mody.core.navigation.NotificationGraph
@@ -88,11 +89,20 @@ class FeedViewModel @Inject constructor(
     /** 의견 배너를 띄운 날(기록을 올린 날). 이 날짜를 보고 있을 때만 배너가 산다. */
     private var feedbackBannerDate: LocalDate? = null
 
+    /**
+     * 배너 판단 세대. 판단·전송이 서로 다른 코루틴이라, 늦게 끝난 판단이 그 사이 성공한 전송("다시 안 띄움")을
+     * 덮어쓰지 않게 시작할 때 값을 잡고 반영 직전에 비교한다. 전송 성공·새 판단마다 올린다.
+     */
+    private var feedbackBannerGeneration = 0
+
     /** 이번에 켠 배너를 노출 횟수에 셌는지. 배너가 실제로 화면에 붙은 첫 순간에 한 번만 센다. */
     private var feedbackBannerCounted = false
 
     /** 별점 요청 진행 중 job. 재개가 겹쳐도 한 번만 요청하게 막는다. */
     private var appReviewJob: Job? = null
+
+    /** 재개 시 그룹 목록 재조회. 재개가 겹치면 앞의 것을 취소해 늦게 온 목록이 최신을 덮지 않게 한다. */
+    private var groupRefreshJob: Job? = null
 
     /** 날짜 연속 선택(주간 스와이프 등) 시 API 난사 방지용 디바운스 job. */
     private var selectDayJob: Job? = null
@@ -115,8 +125,21 @@ class FeedViewModel @Inject constructor(
      * 날짜가 바뀌었으면(자정을 넘김) 켜져 있던 배너를 끈다.
      */
     private fun checkFeedbackBanner() = viewModelScope.launch {
+        val generation = ++feedbackBannerGeneration
         val today = LocalDate.now()
         if (feedbackBannerDate != null && feedbackBannerDate != today) hideFeedbackBanner()
+        // 마이페이지에서 의견을 보내고 탭으로 돌아왔으면(같은 ViewModel) 떠 있던 배너를 내린다.
+        if (feedbackBannerDate != null) {
+            val sent = try {
+                myPageRepository.hasSentFeedback()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                false
+            }
+            if (generation != feedbackBannerGeneration) return@launch
+            if (sent) hideFeedbackBanner()
+        }
         val createdOn = recordCreatedSignal.consume() ?: return@launch
         if (createdOn != today || feedbackBannerDate == today) return@launch
         val eligible = try {
@@ -126,7 +149,7 @@ class FeedViewModel @Inject constructor(
         } catch (_: Exception) {
             false
         }
-        if (!eligible) return@launch
+        if (!eligible || generation != feedbackBannerGeneration) return@launch
         feedbackBannerDate = today
         feedbackBannerCounted = false
         setState { copy(feedbackBannerActive = selectedDate == today) }
@@ -179,11 +202,13 @@ class FeedViewModel @Inject constructor(
         setState { copy(isSendingFeedback = true) }
         try {
             myPageRepository.sendFeedback(type, content)
+            // 진행 중이던 배너 판단이 늦게 끝나도 다시 켜지 않게, 날짜 배정까지 지운다(오늘 칸을 눌러도 안 켜진다).
+            feedbackBannerGeneration++
+            hideFeedbackBanner()
             setState {
                 copy(
                     isSendingFeedback = false,
                     showFeedbackSheet = false,
-                    feedbackBannerActive = false,
                     feedbackNotice = "소중한 의견 감사해요!",
                 )
             }
@@ -221,7 +246,8 @@ class FeedViewModel @Inject constructor(
     override suspend fun processIntent(intent: FeedIntent) {
         when (intent) {
             is FeedIntent.ScreenResumed -> {
-                refresh()
+                // 그룹 관리에서 순서를 바꾸거나 나가고 돌아왔을 수 있어 목록부터 다시 본다.
+                refreshGroupsThenFeed()
                 // 기록을 올리고 돌아왔으면 의견 배너를 켠다.
                 checkFeedbackBanner()
                 // 기록을 올리고 돌아왔으면 별점 요청 시점인지 본다.
@@ -232,6 +258,7 @@ class FeedViewModel @Inject constructor(
             is FeedIntent.PrevWeekClicked -> moveWeek(-1)
             is FeedIntent.NextWeekClicked -> moveWeek(1)
             is FeedIntent.DaySelected -> selectDay(intent.date)
+            is FeedIntent.DaySwiped -> swipeDay(intent.toNextDay)
 
             is FeedIntent.FabClicked -> setState { copy(isFabExpanded = !isFabExpanded) }
             is FeedIntent.FabDismissed -> setState { copy(isFabExpanded = false) }
@@ -242,6 +269,10 @@ class FeedViewModel @Inject constructor(
             }
             is FeedIntent.GroupSelected -> selectGroup(intent.groupId)
             is FeedIntent.GroupSheetDismissed -> setState { copy(isGroupSheetVisible = false) }
+            is FeedIntent.GroupManageClicked -> {
+                setState { copy(isGroupSheetVisible = false) }
+                navigationHelper.navigate(NavigationEvent.To(GroupManageGraph.GroupManageRoute))
+            }
             is FeedIntent.AddGroupClicked -> {
                 analyticsLogger.log(AnalyticsEvent.GroupAddClick(myGroups.size))
                 setState { copy(isGroupSheetVisible = false, isAddGroupDialogVisible = true) }
@@ -346,6 +377,45 @@ class FeedViewModel @Inject constructor(
     }
 
     /**
+     * 화면 복귀 시 그룹 목록부터 다시 본다 — 그룹 관리에서 순서를 바꾸거나 나간 결과가 시트에
+     * 반영되도록. 보고 있던 그룹을 나갔으면 목록 첫 그룹으로 옮긴다(순서 편집으로 사용자가 정한
+     * 맨 위 그룹). 목록 조회가 실패하면 그룹은 그대로 두고 피드만 갱신한다.
+     * 첫 진입(그룹 미로딩)에는 init 의 loadMyGroup 이 처리하므로 skip.
+     */
+    private fun refreshGroupsThenFeed() {
+        if (currentGroupId == null) return
+        groupRefreshJob?.cancel()
+        groupRefreshJob = viewModelScope.launch {
+            val groups = try {
+                groupRepository.getMyGroups()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "재개 시 그룹 목록 조회 실패 — 현재 그룹으로 피드만 갱신", e)
+                refresh()
+                return@launch
+            }
+            if (groups.isEmpty()) {
+                markNoGroupsOrLog()
+                navigationHelper.navigate(NavigationEvent.To(
+                    GroupGraph.GroupEntryRoute(source = GroupEntrySource.NoGroup),
+                    popUpTo = true,
+                ))
+                return@launch
+            }
+            myGroups = groups
+            val current = groups.firstOrNull { it.groupId == currentGroupId }
+            if (current == null) {
+                selectGroup(groups.first().groupId)
+            } else {
+                // 다른 기기에서 이름이 바뀌었을 수도 있어 셀렉터 이름도 같이 맞춘다.
+                setState { copy(groupName = current.name, groups = buildGroupUis()) }
+                refresh()
+            }
+        }
+    }
+
+    /**
      * 화면 복귀 시 재조회. 기록 작성 후 돌아오면 새 기록/점이 반영되도록
      * 현재 그룹의 캘린더 + 선택 날짜 피드를 다시 불러온다.
      * 첫 진입(그룹 미로딩)에는 init 의 loadMyGroup 이 처리하므로 skip.
@@ -397,6 +467,8 @@ class FeedViewModel @Inject constructor(
         val groupId = currentGroupId ?: return@launch
         runCatching { feedRepository.getActivityCalendar(groupId, weekStart) }
             .onSuccess { calendar ->
+                // 조회 중 그룹이 바뀌었으면(나간 그룹의 늦은 응답) 버린다.
+                if (groupId != currentGroupId) return@onSuccess
                 recordDates = recordDates + calendar.days.associate { it.date to it.hasRecord }
                 setState { copy(weekDays = buildWeekDays()) }
             }
@@ -414,6 +486,22 @@ class FeedViewModel @Inject constructor(
             )
         }
         loadCalendar()
+    }
+
+    /**
+     * 스와이프로 하루 앞/뒤. 오늘 이후로는 못 간다. 주를 넘어가면 주간 스트립도 그 주로 옮긴다.
+     * 실제 조회는 탭과 같은 selectDay(디바운스) — 연속으로 밀어도 마지막 날만 불러온다.
+     */
+    private fun swipeDay(toNextDay: Boolean) {
+        val date = selectedDate.plusDays(if (toNextDay) 1 else -1)
+        if (date.isAfter(LocalDate.now())) return
+        val week = sundayOf(date)
+        if (week != weekStart) {
+            weekStart = week
+            setState { copy(weekLabel = formatWeekLabel(weekStart), canGoNextWeek = canGoNextWeek()) }
+            loadCalendar()
+        }
+        selectDay(date)
     }
 
     /** 이번 주 시작(일요일)보다 이전 주만 다음 주 이동 허용. */
@@ -460,7 +548,7 @@ class FeedViewModel @Inject constructor(
         runCatching { feedRepository.getRecords(groupId, date) }
             .onSuccess { page ->
                 // 조회 중 날짜가 바뀌었으면(늦게 도착한 이전 날짜 응답) 무시 — 엉뚱한 날짜 결과 덮어쓰기 방지.
-                if (date != selectedDate) return@onSuccess
+                if (date != selectedDate || groupId != currentGroupId) return@onSuccess
                 feedsCursor = page.nextCursor.takeIf { page.hasNext }
                 setState {
                     copy(
@@ -472,7 +560,7 @@ class FeedViewModel @Inject constructor(
                 countFeedbackBannerIfShown()
             }
             .onFailure {
-                if (date != selectedDate) return@onFailure
+                if (date != selectedDate || groupId != currentGroupId) return@onFailure
                 // TODO(feed): 에러 노출 정책. 지금은 빈 목록.
                 setState { copy(feeds = emptyList(), isLoading = false, hasMoreFeeds = false) }
             }
@@ -544,8 +632,12 @@ class FeedViewModel @Inject constructor(
         setState { copy(isLoadingMore = true) }
         runCatching { feedRepository.getRecords(groupId, date, cursor = cursor) }
             .onSuccess { page ->
-                // 날짜가 바뀌었으면 다른 날짜 목록에 이어붙는 것 방지.
-                if (date != selectedDate) return@onSuccess
+                // 날짜·그룹이 바뀌었으면 다른 목록에 이어붙는 것 방지. 로딩 표시는 풀어 둔다 —
+                // 안 풀면 새 목록에서 다음 페이지를 영영 못 부른다.
+                if (date != selectedDate || groupId != currentGroupId) {
+                    setState { copy(isLoadingMore = false) }
+                    return@onSuccess
+                }
                 feedsCursor = page.nextCursor.takeIf { page.hasNext }
                 setState {
                     copy(
@@ -556,7 +648,6 @@ class FeedViewModel @Inject constructor(
                 }
             }
             .onFailure {
-                if (date != selectedDate) return@onFailure
                 setState { copy(isLoadingMore = false) }
             }
     }

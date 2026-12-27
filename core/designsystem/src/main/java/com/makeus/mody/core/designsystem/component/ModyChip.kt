@@ -22,8 +22,9 @@ import com.makeus.mody.core.designsystem.theme.ModyTheme
  * 한쪽만 시안대로였다(#135 에서 정정).
  *
  * 여기 없는 칩도 있다 — 배경·타이포·패딩이 다른 것들은 시안에서 다른 컴포넌트일 수
- * 있어 임의로 합치지 않았다(피드 "N일차", 챌린지 섹션 칩, "현재 보는 중").
+ * 있어 임의로 합치지 않았다(피드 "N일차", 챌린지 섹션 칩).
  * 시안 대조 후 같은 것으로 확인되면 [ModyChipStyle] 에 추가한다.
+ * 그룹 선택 시트 "현재 보는 중"은 대조 결과 이 칩(Primary·Compact)이었다(156:4580).
  */
 enum class ModyChipStyle {
     /** 노란 배경 + 진한 글자. 기본. */

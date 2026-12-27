@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -31,11 +32,19 @@ fun ModyBottomSheet(
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
     skipPartiallyExpanded: Boolean = false,
+    /**
+     * 지금 닫혀도 되는지. false 면 바깥 탭·드래그로도 시트가 숨지 않는다(onDismissRequest 만 무시하면
+     * 시트는 먼저 숨고 콜백만 버려져, 화면은 "열림"인데 시트가 안 보인다). 상태가 처음 한 번 만들어지므로 매번 읽는다.
+     */
+    canDismiss: () -> Boolean = { true },
     content: @Composable ColumnScope.() -> Unit,
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = skipPartiallyExpanded),
+        sheetState = rememberModalBottomSheetState(
+            skipPartiallyExpanded = skipPartiallyExpanded,
+            confirmValueChange = { it != SheetValue.Hidden || canDismiss() },
+        ),
         containerColor = ModyTheme.colors.white,
         shape = RoundedCornerShape(topStart = 36.dp, topEnd = 36.dp),
         // 기본 max-width(640dp) 캡 해제 → content의 fillMaxWidth가 실제 전폭 사용.

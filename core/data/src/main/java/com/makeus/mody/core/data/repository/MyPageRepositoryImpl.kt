@@ -83,6 +83,8 @@ class MyPageRepositoryImpl @Inject constructor(
         return sessionRepository.getFeedbackBannerShownCount(version) < MyPageRepository.FEEDBACK_BANNER_MAX_SHOWN
     }
 
+    override suspend fun hasSentFeedback(): Boolean = sessionRepository.isFeedbackSent()
+
     override suspend fun markFeedbackPromptShown() {
         val version = currentVersionCode() ?: return
         val shown = sessionRepository.getFeedbackBannerShownCount(version)

@@ -77,6 +77,7 @@ class FakeMyPageRepository(
     override suspend fun updateTargetWeight(targetWeightKg: Double) = TODO()
     override suspend fun sendFeedback(type: com.makeus.mody.core.model.FeedbackType, content: String) = TODO()
     override suspend fun shouldShowFeedbackPrompt() = TODO()
+    override suspend fun hasSentFeedback() = TODO()
     override suspend fun markFeedbackPromptShown() = TODO()
     override suspend fun getProfileDetail() = TODO()
     override suspend fun updateProfile(name: String, birthDate: String?, imageKey: String?) = TODO()

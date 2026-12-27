@@ -42,6 +42,9 @@ sealed class FeedIntent : UiIntent {
     /** 주간 스트립 날짜 선택 */
     data class DaySelected(val date: LocalDate) : FeedIntent()
 
+    /** 피드 영역 가로 스와이프. 왼쪽으로 밀면 다음 날(true), 오른쪽이면 전날(false). */
+    data class DaySwiped(val toNextDay: Boolean) : FeedIntent()
+
     /** 엠티 스테이트 "콕 찌르기 하러 가기" 버튼 탭 */
     data object PokeClicked : FeedIntent()
 

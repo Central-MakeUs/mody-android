@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 시안 `ham`(156:4426). 순서 편집 드래그 핸들 — 가로 18 × 두께 2 막대 3개(y 5·11·17). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#111111"
+        android:pathData="M3,5h18v2h-18z M3,11h18v2h-18z M3,17h18v2h-18z" />
+</vector>

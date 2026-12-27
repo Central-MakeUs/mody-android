@@ -8,6 +8,7 @@ import com.makeus.mody.core.model.HealthAvailability
 import com.makeus.mody.core.model.error.toErrorAlert
 import com.makeus.mody.core.domain.repository.HealthRepository
 import com.makeus.mody.core.domain.repository.MyPageRepository
+import com.makeus.mody.core.navigation.GroupManageGraph
 import com.makeus.mody.core.navigation.MyPageGraph
 import com.makeus.mody.core.navigation.NavigationEvent
 import com.makeus.mody.core.navigation.NavigationHelper
@@ -61,8 +62,9 @@ class MyPageViewModel @Inject constructor(
             is MyPageIntent.NotificationSettingClicked ->
                 navigationHelper.navigate(NavigationEvent.To(MyPageGraph.NotificationSettingRoute))
 
+            // 피드 그룹 선택 시트의 "그룹 관리" 와 같은 화면으로 보낸다.
             is MyPageIntent.GroupSettingClicked ->
-                navigationHelper.navigate(NavigationEvent.To(MyPageGraph.GroupSettingRoute))
+                navigationHelper.navigate(NavigationEvent.To(GroupManageGraph.GroupManageRoute))
 
             is MyPageIntent.SupportClicked ->
                 navigationHelper.navigate(NavigationEvent.To(MyPageGraph.SupportRoute))

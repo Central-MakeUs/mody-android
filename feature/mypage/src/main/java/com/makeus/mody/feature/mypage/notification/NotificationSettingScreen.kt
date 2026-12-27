@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.provider.Settings
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -31,6 +32,8 @@ import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.makeus.mody.core.designsystem.component.MealExerciseSchedule
 import com.makeus.mody.core.designsystem.component.ModyBackTopBar
@@ -45,6 +48,12 @@ import com.makeus.mody.feature.mypage.notification.contract.NotificationSettingS
 fun NotificationSettingScreen(viewModel: NotificationSettingViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
+
+    BackHandler { viewModel.onIntent(NotificationSettingIntent.BackClicked) }
+    // 권한 설정 화면으로 나가 있는 동안 프로세스가 정리되면 디바운스 대기 중인 변경이 사라진다.
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        viewModel.onIntent(NotificationSettingIntent.ScreenStopped)
+    }
 
     // 조회·저장 실패는 다이얼로그 — 저장 실패를 놓치면 알림이 켜진 줄 안다.
     state.error?.let { error ->

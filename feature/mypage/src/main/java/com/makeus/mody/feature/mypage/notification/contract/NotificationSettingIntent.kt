@@ -5,6 +5,7 @@ import com.makeus.mody.core.commonui.base.UiIntent
 sealed class NotificationSettingIntent : UiIntent {
     data object Load : NotificationSettingIntent()
     data object BackClicked : NotificationSettingIntent()
+    data object ScreenStopped : NotificationSettingIntent()
 
     // 토글 3개.
     data class CommentToggled(val enabled: Boolean) : NotificationSettingIntent()

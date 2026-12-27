@@ -21,9 +21,12 @@ import com.makeus.mody.feature.mypage.notification.contract.QueuedError
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 
 /** 토글 연타를 합치는 디바운스 시간. */
@@ -48,6 +51,19 @@ class NotificationSettingViewModel @Inject constructor(
     // 진행 중인 조회. 재시도 연타로 조회가 겹치는 것을 막는다.
     private var loadJob: Job? = null
 
+    // 디바운스 대기 중(아직 보내기 전)인지. job.isActive 는 전송 중·실패 후 재동기화 중에도
+    // true 라, 그걸로 판단하면 화면이 가려질 때 이미 나간 요청을 끊고 다시 보낸다.
+    private var toggleSyncPending = false
+    private var scheduleSyncPending = false
+
+    // 조회 응답을 기다리는 동안 사용자가 건드린 항목. 응답이 와도 이 항목은 화면값을 지킨다.
+    // 시작·끝 값 비교로는 "바꿨다가 되돌린" 편집을 놓친다(그 사이 서버값이 달라졌으면 덮인다).
+    private val fieldsEditedDuringLoad = mutableSetOf<EditableField>()
+    private val exerciseDaysEditedDuringLoad = mutableSetOf<Int>()
+
+    // 뒤로가기 연타로 Up 이 두 번 나가 한 화면 더 올라가는 것을 막는다.
+    private var leaving = false
+
     init {
         load()
     }
@@ -56,38 +72,54 @@ class NotificationSettingViewModel @Inject constructor(
         when (intent) {
             is NotificationSettingIntent.Load -> load()
             is NotificationSettingIntent.BackClicked -> {
-                // 디바운스 대기 중인 변경을 먼저 전송 — 화면 이탈로 scope 가 취소되면 유실됨.
+                if (leaving) return
+                leaving = true
+                // 대기 중인 변경은 화면이 닫혀도 끝까지 보내고, 화면은 기다리지 않고 바로 닫는다.
+                // 전송을 기다렸다 닫으면 그 사이 다른 화면(알림 탭 등)이 올라왔을 때 Up 이 그 화면을 닫는다.
                 flushPendingSync()
-                navigationHelper.navigate(NavigationEvent.Up)
+                if (!navigationHelper.navigate(NavigationEvent.Up)) leaving = false
+            }
+
+            // 돌아왔을 때 저장 실패를 알 수 있게, 뒤로가기와 달리 실패 처리를 그대로 둔다.
+            is NotificationSettingIntent.ScreenStopped -> {
+                if (toggleSyncPending) scheduleToggleSync(delayMs = 0)
+                if (scheduleSyncPending) scheduleSync(delayMs = 0)
             }
 
             is NotificationSettingIntent.CommentToggled -> {
                 setState { copy(commentEnabled = intent.enabled) }
+                fieldsEditedDuringLoad += EditableField.COMMENT
                 scheduleToggleSync()
             }
 
             is NotificationSettingIntent.ChallengeToggled -> {
                 setState { copy(challengeEnabled = intent.enabled) }
+                fieldsEditedDuringLoad += EditableField.CHALLENGE
                 scheduleToggleSync()
             }
 
             is NotificationSettingIntent.RecordReminderToggled -> {
                 setState { copy(recordReminderEnabled = intent.enabled) }
+                fieldsEditedDuringLoad += EditableField.RECORD_REMINDER
                 scheduleToggleSync()
             }
 
             is NotificationSettingIntent.MealHoursChanged -> {
                 setState { copy(breakfastHour = intent.breakfast, lunchHour = intent.lunch, dinnerHour = intent.dinner) }
+                // 끼니 3개는 한 번에 바뀌어 들어오므로 한 묶음으로 본다.
+                fieldsEditedDuringLoad += EditableField.MEALS
                 scheduleSync()
             }
 
             is NotificationSettingIntent.ExerciseDaySet -> {
                 setState { copy(exerciseTimes = exerciseTimes + (intent.day to (intent.hour to intent.minute))) }
+                exerciseDaysEditedDuringLoad += intent.day
                 scheduleSync()
             }
 
             is NotificationSettingIntent.ExerciseDayRemoved -> {
                 setState { copy(exerciseTimes = exerciseTimes - intent.day) }
+                exerciseDaysEditedDuringLoad += intent.day
                 scheduleSync()
             }
 
@@ -102,6 +134,7 @@ class NotificationSettingViewModel @Inject constructor(
                 setState {
                     copy(exerciseTimes = exerciseTimes.mapValues { intent.hour to intent.minute })
                 }
+                exerciseDaysEditedDuringLoad += currentState.exerciseTimes.keys
                 scheduleSync()
             }
 
@@ -142,8 +175,19 @@ class NotificationSettingViewModel @Inject constructor(
         } else {
             setState { copy(isLoading = true) }
         }
+        fieldsEditedDuringLoad.clear()
+        exerciseDaysEditedDuringLoad.clear()
         try {
-            applySettings(myPageRepository.refreshNotificationSettings())
+            val fresh = myPageRepository.refreshNotificationSettings()
+            // 캐시를 보여주는 동안 사용자가 바꾼 값은 응답으로 되돌리지 않는다. 되돌리면 대기 중인
+            // 전송도 되돌린 값을 실어 보내 변경이 서버에서도 사라진다.
+            setState {
+                withSettings(fresh).keepEdits(
+                    edited = this,
+                    fields = fieldsEditedDuringLoad,
+                    exerciseDays = exerciseDaysEditedDuringLoad,
+                )
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -154,7 +198,9 @@ class NotificationSettingViewModel @Inject constructor(
         }
     }
 
-    private fun applySettings(s: NotificationSettings) = setState {
+    private fun applySettings(s: NotificationSettings) = setState { withSettings(s) }
+
+    private fun NotificationSettingState.withSettings(s: NotificationSettings) =
         copy(
             recordReminderEnabled = s.recordReminderEnabled,
             commentEnabled = s.commentNotificationEnabled,
@@ -167,19 +213,29 @@ class NotificationSettingViewModel @Inject constructor(
             isLoading = false,
             isLoaded = true,
         )
-    }
 
     /**
-     * 뒤로가기 직전 디바운스 대기 중인 토글/스케줄 변경을 즉시 전송.
+     * 뒤로가기 직전 디바운스 대기·전송 중인 토글/스케줄 변경을 즉시 전송.
+     *
+     * 화면이 닫히면 viewModelScope 가 취소되므로 [NonCancellable] 로 끝까지 보낸다.
+     * 전송 중이던 요청도 그 취소에 같이 끊기니 다시 보낸다(전체 교체라 같은 값을 두 번 보내도 같다).
      * 실패해도 조용히 무시 — 다음 진입 시 서버값으로 재동기화되므로 이탈을 막지 않는다.
      */
-    private suspend fun flushPendingSync() {
+    private fun flushPendingSync() {
         val pendingToggle = toggleSyncJob?.isActive == true
         val pendingSchedule = scheduleSyncJob?.isActive == true
         toggleSyncJob?.cancel()
         scheduleSyncJob?.cancel()
-        if (pendingToggle) ignoreFailure { pushToggles() }
-        if (pendingSchedule) ignoreFailure { pushSchedules() }
+        toggleSyncPending = false
+        scheduleSyncPending = false
+        if (!pendingToggle && !pendingSchedule) return
+        // UNDISPATCHED: 바로 NonCancellable 구간에 들어가야 직후 화면이 닫혀도 시작 전에 취소되지 않는다.
+        viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            withContext(NonCancellable) {
+                if (pendingToggle) ignoreFailure { pushToggles() }
+                if (pendingSchedule) ignoreFailure { pushSchedules() }
+            }
+        }
     }
 
     /** 저장 실패 후 서버값으로 되돌린다(낙관적 UI 정정). 이것까지 실패하면 다음 진입에 다시 맞춘다. */
@@ -205,10 +261,12 @@ class NotificationSettingViewModel @Inject constructor(
      * 토글 변경을 디바운스해 PATCH. 연타(예: 3개 연속 토글)를 마지막 상태 1회 전송으로 합친다.
      * 매번 새 변경이 오면 이전 대기 job 을 취소해 타이머를 리셋한다.
      */
-    private fun scheduleToggleSync() {
+    private fun scheduleToggleSync(delayMs: Long = TOGGLE_DEBOUNCE_MS) {
         toggleSyncJob?.cancel()
+        toggleSyncPending = true
         toggleSyncJob = viewModelScope.launch {
-            delay(TOGGLE_DEBOUNCE_MS)
+            delay(delayMs)
+            toggleSyncPending = false
             try {
                 pushToggles()
             } catch (e: CancellationException) {
@@ -245,10 +303,12 @@ class NotificationSettingViewModel @Inject constructor(
      * PUT 이 쏟아지고, 화면을 벗어나면 viewModelScope 취소로 in-flight 요청이 전부 죽어
      * 아무것도 저장되지 않는다. 마지막 상태 1회 전송으로 합쳐 요청 폭풍·취소 창을 줄인다.
      */
-    private fun scheduleSync() {
+    private fun scheduleSync(delayMs: Long = SCHEDULE_DEBOUNCE_MS) {
         scheduleSyncJob?.cancel()
+        scheduleSyncPending = true
         scheduleSyncJob = viewModelScope.launch {
-            delay(SCHEDULE_DEBOUNCE_MS)
+            delay(delayMs)
+            scheduleSyncPending = false
             try {
                 pushSchedules()
             } catch (e: CancellationException) {
@@ -280,6 +340,32 @@ class NotificationSettingViewModel @Inject constructor(
         myPageRepository.updateSchedules(meals, exercises)
     }
 }
+
+/** 조회 중 편집 추적 단위. 끼니 3개는 한 번에 바뀌어 들어오므로 한 묶음이다. 운동은 요일별로 따로 센다. */
+private enum class EditableField { RECORD_REMINDER, COMMENT, CHALLENGE, MEALS }
+
+/**
+ * 서버 응답을 반영한 상태(this)에, 조회 중 사용자가 건드린 항목만 화면값([edited])으로 되돌린다.
+ * 운동은 건드린 요일만 덮는다 — 맵을 통째로 쓰면 서버에만 있던 요일이 빠진 채 전체 교체 PUT 으로 나간다.
+ */
+private fun NotificationSettingState.keepEdits(
+    edited: NotificationSettingState,
+    fields: Set<EditableField>,
+    exerciseDays: Set<Int>,
+): NotificationSettingState = copy(
+    recordReminderEnabled = if (EditableField.RECORD_REMINDER in fields) edited.recordReminderEnabled else recordReminderEnabled,
+    commentEnabled = if (EditableField.COMMENT in fields) edited.commentEnabled else commentEnabled,
+    challengeEnabled = if (EditableField.CHALLENGE in fields) edited.challengeEnabled else challengeEnabled,
+    breakfastHour = if (EditableField.MEALS in fields) edited.breakfastHour else breakfastHour,
+    lunchHour = if (EditableField.MEALS in fields) edited.lunchHour else lunchHour,
+    dinnerHour = if (EditableField.MEALS in fields) edited.dinnerHour else dinnerHour,
+    exerciseTimes = exerciseTimes.toMutableMap().apply {
+        exerciseDays.forEach { day ->
+            val time = edited.exerciseTimes[day]
+            if (time == null) remove(day) else put(day, time)
+        }
+    },
+)
 
 /** hour==null → 식사 안 함(skipped). 시각은 서버 필수라 기본값으로 채움. */
 private fun meal(type: MealType, hour: Int?): MealSchedule =

@@ -29,7 +29,7 @@ android {
         // 스토어에 올릴 AAB 를 로컬에서 빌드할 땐 이 기본값이 그대로 실리므로
         // 릴리스마다 versionCode 를 1 올리고 versionName 을 갱신할 것.
         versionCode = (System.getenv("VERSION_CODE") ?: "9").toInt()
-        versionName = System.getenv("VERSION_NAME") ?: "1.2.2"
+        versionName = System.getenv("VERSION_NAME") ?: "1.2.5"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

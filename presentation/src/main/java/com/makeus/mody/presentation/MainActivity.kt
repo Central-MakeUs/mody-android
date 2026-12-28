@@ -287,7 +287,7 @@ class MainActivity : ComponentActivity() {
     /**
      * 초대 코드 추출 후 보관. 두 경로를 처리한다:
      *  - App Link: https://{inviteHost}/invite?code=XXX (debug=dev-mody.store, release=prod-mody.shop)
-     *  - 카카오톡 공유 executionParams: kakao{네이티브키}://kakaolink?code=XXX
+     *  - 카카오톡 공유 executionParams: kakao{네이티브키}://kakaolink?inviteCode=XXX
      *
      * host 는 검사하지 않는다. manifest intent-filter 의 ${inviteHost} 가 buildType 별로
      * 치환되며 매칭되지 않는 링크는 애초에 전달되지 않으므로, 코드에서 도메인을 다시 고정하면
@@ -300,7 +300,8 @@ class MainActivity : ComponentActivity() {
         val isKakaoLink =
             data.scheme.orEmpty().startsWith(KAKAO_SCHEME_PREFIX) && data.host == KAKAO_LINK_HOST
         if (!isInviteLink && !isKakaoLink) return
-        val code = data.getQueryParameter("code")?.takeIf { it.isNotBlank() } ?: return
+        val param = if (isKakaoLink) KAKAO_CODE_PARAM else INVITE_CODE_PARAM
+        val code = data.getQueryParameter(param)?.takeIf { it.isNotBlank() } ?: return
         inviteCodeHolder.set(code)
     }
 
@@ -311,6 +312,11 @@ class MainActivity : ComponentActivity() {
         const val INVITE_PATH_PREFIX = "/invite"
         const val KAKAO_SCHEME_PREFIX = "kakao"
         const val KAKAO_LINK_HOST = "kakaolink"
+
+        const val INVITE_CODE_PARAM = "code"
+
+        /** 카카오 템플릿 앱 스킴 파라미터 이름(iOS 와 같다). 콘솔과 함께 바꿀 것. */
+        const val KAKAO_CODE_PARAM = "inviteCode"
 
         /**
          * Health Connect 권한 근거 화면 진입 액션. presentation manifest 의 intent-filter 와

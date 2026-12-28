@@ -3,8 +3,13 @@ package com.makeus.mody.presentation.main
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.makeus.mody.core.domain.analytics.AnalyticsLogger
+import com.makeus.mody.core.domain.invite.InviteCodeHolder
 import com.makeus.mody.core.domain.notification.PendingGroupSelectionHolder
 import com.makeus.mody.core.domain.repository.RemoteConfigRepository
+import com.makeus.mody.core.navigation.GroupEntrySource
+import com.makeus.mody.core.navigation.GroupGraph
+import com.makeus.mody.core.navigation.NavigationEvent
+import com.makeus.mody.core.navigation.NavigationHelper
 import com.makeus.mody.core.navigation.PendingStreakTabHolder
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -18,6 +23,8 @@ class MainScreenViewModel @Inject constructor(
     private val remoteConfigRepository: RemoteConfigRepository,
     private val pendingGroupSelectionHolder: PendingGroupSelectionHolder,
     private val pendingStreakTabHolder: PendingStreakTabHolder,
+    private val inviteCodeHolder: InviteCodeHolder,
+    private val navigationHelper: NavigationHelper,
     private val analyticsLogger: AnalyticsLogger,
 ) : ViewModel() {
 
@@ -44,6 +51,16 @@ class MainScreenViewModel @Inject constructor(
             pendingStreakTabHolder.pending.collect { pending ->
                 if (!pending) return@collect
                 _selectedTab.value = MainTab.CHALLENGE
+            }
+        }
+        // 초대 링크(카카오톡 공유 "모디로 이동하기" 등)로 들어온 사용자는 이미 그룹이 있어도
+        // 코드가 채워진 참여 화면을 봐야 한다. consume 은 참여 화면(GroupViewModel) 담당이라 peek 만.
+        viewModelScope.launch {
+            inviteCodeHolder.pendingCode.collect { code ->
+                if (code == null) return@collect
+                navigationHelper.navigate(
+                    NavigationEvent.To(GroupGraph.GroupEntryRoute(source = GroupEntrySource.Feed)),
+                )
             }
         }
     }

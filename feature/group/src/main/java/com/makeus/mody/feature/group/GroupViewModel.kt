@@ -20,7 +20,9 @@ import com.makeus.mody.feature.group.analytics.toEntryPoint
 import com.makeus.mody.feature.group.contract.GroupIntent
 import com.makeus.mody.feature.group.contract.GroupState
 import dagger.hilt.android.lifecycle.HiltViewModel
+import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /**
@@ -40,8 +42,13 @@ class GroupViewModel @Inject constructor(
 
     init {
         // 딥링크로 들어온 초대 코드가 있으면 참여 코드 필드에 자동 입력(1회성).
-        inviteCodeHolder.consume()?.let { code ->
-            setState { copy(joinCode = normalizeJoinCode(code)) }
+        // 참여 화면이 떠 있는 동안 새 링크가 와도 채우도록 계속 본다.
+        viewModelScope.launch {
+            inviteCodeHolder.pendingCode.collect { code ->
+                if (code == null) return@collect
+                inviteCodeHolder.consume()
+                setState { copy(joinCode = normalizeJoinCode(code), joinError = null) }
+            }
         }
     }
 

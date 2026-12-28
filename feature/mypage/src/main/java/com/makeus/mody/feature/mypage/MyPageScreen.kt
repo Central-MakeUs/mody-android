@@ -2,6 +2,8 @@ package com.makeus.mody.feature.mypage
 
 import com.makeus.mody.core.designsystem.component.LocalBottomBarInset
 import androidx.compose.foundation.background
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,7 +32,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.makeus.mody.core.commonui.health.openHealthConnect
@@ -49,6 +54,8 @@ import com.makeus.mody.feature.mypage.contract.MyPageState
 import com.makeus.mody.feature.mypage.feedback.FeedbackSheet
 import com.makeus.mody.feature.mypage.weight.TargetWeightSheet
 import com.makeus.mody.feature.mypage.weight.WeightRecordSheet
+import java.math.BigDecimal
+import java.math.RoundingMode
 import kotlin.math.roundToInt
 
 @Composable
@@ -81,6 +88,7 @@ private val ProfileAvatarSize = 48.dp
 private val NicknameSkeletonWidth = 88.dp
 private val DaysTogetherSkeletonWidth = 148.dp
 private val WeightSkeletonWidth = 56.dp
+private val WeightMinFontSize = 14.sp
 
 @Composable
 private fun MyPageContent(
@@ -337,18 +345,29 @@ private fun WeightColumn(
             )
             return@Column
         }
-        Row(verticalAlignment = Alignment.Bottom) {
-            Text(
-                text = kg?.let { formatKg(it) } ?: "-",
-                style = ModyTheme.typography.h2,
-                color = ModyTheme.colors.gray10,
-            )
-            Text(
-                text = " kg",
-                style = ModyTheme.typography.b7,
-                color = ModyTheme.colors.gray08,
-            )
-        }
+        val numberStyle = ModyTheme.typography.h2
+        val unitStyle = ModyTheme.typography.b7
+        val unitColor = ModyTheme.colors.gray08
+        // 소수 둘째 자리(예: 123.45)면 칸 폭을 넘어 줄이 바뀐다 — 한 줄로 두고 글자를 줄인다.
+        // 단위는 em 이라 숫자와 같은 비율로 줄어든다.
+        BasicText(
+            text = buildAnnotatedString {
+                append(kg?.let { formatKg(it) } ?: "-")
+                withStyle(
+                    SpanStyle(
+                        fontSize = (unitStyle.fontSize.value / numberStyle.fontSize.value).em,
+                        fontWeight = unitStyle.fontWeight,
+                        color = unitColor,
+                    ),
+                ) { append(" kg") }
+            },
+            style = numberStyle.copy(color = ModyTheme.colors.gray10),
+            maxLines = 1,
+            autoSize = TextAutoSize.StepBased(
+                minFontSize = WeightMinFontSize,
+                maxFontSize = numberStyle.fontSize,
+            ),
+        )
     }
 }
 
@@ -362,9 +381,24 @@ private fun WeightArrow() {
     )
 }
 
-/** 56.0 → "56", 56.5 → "56.5". */
+/** 56.0 → "56", 56.5 → "56.5", 56.555 → "56.56". */
 private fun formatKg(kg: Double): String =
-    if (kg % 1.0 == 0.0) kg.toInt().toString() else kg.toString()
+    BigDecimal.valueOf(kg).setScale(2, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString()
+
+@Preview(showBackground = true, backgroundColor = 0xFFF5F5F5, widthDp = 360)
+@Composable
+private fun WeightCardPreview() {
+    ModyTheme {
+        Column(
+            modifier = Modifier.padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            WeightCard(WeightSummary(startKg = 60.0, currentKg = 58.5, targetKg = 55.0), isLoaded = true)
+            WeightCard(WeightSummary(startKg = 100.0, currentKg = 99.55, targetKg = 85.25), isLoaded = true)
+            WeightCard(WeightSummary(startKg = 150.0, currentKg = 123.45, targetKg = 288.88), isLoaded = true)
+        }
+    }
+}
 
 @Composable
 private fun SectionDivider() {
